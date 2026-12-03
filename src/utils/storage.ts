@@ -6,12 +6,43 @@ const DATA_STORAGE_KEY = 'istiqamah_app_data_v1';
 const GITHUB_CONFIG_KEY = 'istiqamah_github_sync_v1';
 const THEME_STORAGE_KEY = 'istiqamah_theme_v1';
 
+const CURRENT_DATA_VERSION = 2;
+
 export function createInitialAppData(): AppData {
   return {
-    version: 1,
+    version: CURRENT_DATA_VERSION,
     items: DEFAULT_AMALAN_ITEMS.map((item) => ({ ...item })),
     records: {},
     streakThreshold: 60,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function migrateAppData(data: AppData): AppData {
+  if ((data.version ?? 1) >= CURRENT_DATA_VERSION) {
+    return data;
+  }
+
+  // v1 -> v2:
+  // - Remove subtitles on default 5 daily prayers
+  // - Replace generic 'sunnah-rawatib' with the 5 explicit Rawatib Muakkad items (12 rakaat)
+  const existingById = new Map(data.items.map((item) => [item.id, item]));
+  const customItems = data.items.filter((item) => item.isCustom);
+
+  const migratedDefaults = DEFAULT_AMALAN_ITEMS.map((defItem) => {
+    const prev = existingById.get(defItem.id);
+    if (!prev) return { ...defItem };
+    return {
+      ...defItem,
+      active: prev.active,
+      ...(defItem.type === 'counter' && prev.target ? { target: prev.target } : {}),
+    };
+  });
+
+  return {
+    ...data,
+    version: CURRENT_DATA_VERSION,
+    items: [...migratedDefaults, ...customItems],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -24,13 +55,13 @@ export function loadAppData(): AppData {
     if (!parsed || !Array.isArray(parsed.items) || typeof parsed.records !== 'object') {
       return createInitialAppData();
     }
-    return {
+    return migrateAppData({
       version: parsed.version ?? 1,
       items: parsed.items,
       records: parsed.records ?? {},
       streakThreshold: typeof parsed.streakThreshold === 'number' ? parsed.streakThreshold : 60,
       updatedAt: parsed.updatedAt ?? new Date().toISOString(),
-    };
+    });
   } catch {
     return createInitialAppData();
   }
@@ -124,13 +155,13 @@ export function validateImportedData(raw: unknown): AppData | null {
   if (!Array.isArray(candidate.items) || typeof candidate.records !== 'object' || !candidate.records) {
     return null;
   }
-  return {
+  return migrateAppData({
     version: typeof candidate.version === 'number' ? candidate.version : 1,
     items: candidate.items,
     records: candidate.records,
     streakThreshold: typeof candidate.streakThreshold === 'number' ? candidate.streakThreshold : 60,
     updatedAt: new Date().toISOString(),
-  };
+  });
 }
 
 export function generateDemoData(baseItems = DEFAULT_AMALAN_ITEMS): AppData {
@@ -204,7 +235,7 @@ export function generateDemoData(baseItems = DEFAULT_AMALAN_ITEMS): AppData {
   }
 
   return {
-    version: 1,
+    version: CURRENT_DATA_VERSION,
     items: baseItems.map((item) => ({ ...item })),
     records,
     streakThreshold: 60,

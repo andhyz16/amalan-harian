@@ -15,6 +15,7 @@ export interface AmalanItem {
   id: string;
   name: string;
   subtitle?: string;
+  tag?: string;
   category: CategoryId;
   type: AmalanType;
   weight: number;

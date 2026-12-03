@@ -327,6 +327,7 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                       <div>
                         <div className={`amalan-name ${checked ? 'done-text' : ''}`}>
                           {item.name}
+                          {item.tag && <span className="schedule-tag">{item.tag}</span>}
                           {item.schedule !== 'daily' && (
                             <span className="schedule-tag">
                               {item.schedule === 'jumat' ? 'Jumat' : 'Senin/Kamis'}

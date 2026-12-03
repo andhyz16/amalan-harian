@@ -280,6 +280,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
                         <div>
                           <div className="amalan-name">
                             {item.name}
+                            {item.tag && <span className="schedule-tag">{item.tag}</span>}
                             {item.isCustom && <span className="schedule-tag">Custom</span>}
                             {item.schedule !== 'daily' && (
                               <span className="schedule-tag">
