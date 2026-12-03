@@ -282,57 +282,43 @@ export const ManageView: React.FC<ManageViewProps> = ({
                   {catItems.map((item) => (
                     <div
                       key={item.id}
-                      className="amalan-row"
-                      style={{ opacity: item.active ? 1 : 0.55, padding: '11px 14px' }}
+                      className={`manage-row ${item.active ? '' : 'inactive'}`}
                     >
-                      <div className="amalan-info">
-                        <div>
-                          <div className="amalan-name">
-                            {item.name}
-                            {item.tag && <span className="schedule-tag">{item.tag}</span>}
-                            {item.isCustom && <span className="schedule-tag">Custom</span>}
-                            {item.schedule !== 'daily' && (
-                              <span className="schedule-tag">
-                                {item.schedule === 'jumat' ? 'Jumat' : 'Senin/Kamis'}
-                              </span>
-                            )}
-                          </div>
-                          <div className="amalan-sub">
-                            Bobot: {item.weight} poin
-                            {item.type === 'counter'
-                              ? ` · Target: ${item.target} ${item.unit}`
-                              : ''}
-                          </div>
+                      <div className="manage-row-info">
+                        <div className="amalan-name">
+                          {item.name}
+                          {item.tag && <span className="schedule-tag">{item.tag}</span>}
+                          {item.isCustom && <span className="schedule-tag">Custom</span>}
+                          {item.schedule !== 'daily' && (
+                            <span className="schedule-tag">
+                              {item.schedule === 'jumat' ? 'Jumat' : 'Senin/Kamis'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="manage-row-meta">
+                          <span>Bobot {item.weight} poin</span>
+                          {item.type === 'counter' && (
+                            <label className="inline-target-editor">
+                              <span>· Target:</span>
+                              <input
+                                type="number"
+                                min={1}
+                                className="inline-target-input"
+                                value={item.target ?? 1}
+                                onChange={(e) =>
+                                  onUpdateTarget(
+                                    item.id,
+                                    Math.max(1, Number(e.target.value) || 1)
+                                  )
+                                }
+                              />
+                              <span>{item.unit}</span>
+                            </label>
+                          )}
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        {item.type === 'counter' && (
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                              Target:
-                            </span>
-                            <input
-                              type="number"
-                              min={1}
-                              className="form-input"
-                              style={{ width: 68, padding: '5px 8px', fontSize: '0.8rem' }}
-                              value={item.target ?? 1}
-                              onChange={(e) =>
-                                onUpdateTarget(item.id, Math.max(1, Number(e.target.value) || 1))
-                              }
-                            />
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${item.active ? 'btn-outline' : 'btn-primary'}`}
-                          onClick={() => onToggleItem(item.id)}
-                        >
-                          {item.active ? 'Aktif' : 'Nonaktif'}
-                        </button>
-
+                      <div className="manage-row-actions">
                         {item.isCustom && (
                           <button
                             type="button"
@@ -343,6 +329,17 @@ export const ManageView: React.FC<ManageViewProps> = ({
                             <Trash2 size={14} />
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={item.active}
+                          aria-label={`${item.active ? 'Nonaktifkan' : 'Aktifkan'} ${item.name}`}
+                          className={`ios-switch ${item.active ? 'on' : ''}`}
+                          onClick={() => onToggleItem(item.id)}
+                        >
+                          <span className="ios-switch-thumb" />
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -355,9 +352,9 @@ export const ManageView: React.FC<ManageViewProps> = ({
 
       {/* Local Backup Section */}
       <section className="card">
-        <div className="card-header-row">
+        <div className="card-header-row" style={{ marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Database size={19} style={{ color: 'var(--primary)' }} />
+            <Database size={19} style={{ color: 'var(--primary)', flexShrink: 0 }} />
             <div>
               <h2 className="card-title">Backup & Data Browser</h2>
               <p className="card-subtitle">
@@ -367,19 +364,19 @@ export const ManageView: React.FC<ManageViewProps> = ({
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-outline btn-sm" onClick={onExportJson}>
+        <div className="backup-actions-grid">
+          <button type="button" className="btn btn-outline" onClick={onExportJson}>
             <Download size={15} />
-            Export Backup (JSON)
+            Export JSON
           </button>
 
           <button
             type="button"
-            className="btn btn-outline btn-sm"
+            className="btn btn-outline"
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload size={15} />
-            Import Backup (JSON)
+            Import JSON
           </button>
           <input
             ref={fileInputRef}
@@ -395,8 +392,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
 
           <button
             type="button"
-            className="btn btn-danger btn-sm"
-            style={{ marginLeft: 'auto' }}
+            className="btn btn-danger backup-danger-btn"
             onClick={() => {
               if (
                 window.confirm(
@@ -407,7 +403,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
               }
             }}
           >
-            <Trash2 size={14} />
+            <Trash2 size={15} />
             Hapus Semua Data
           </button>
         </div>
