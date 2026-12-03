@@ -4,22 +4,25 @@ import {
   CheckCircle2,
   ExternalLink,
   RotateCcw,
+  Sparkles,
   Sun,
   Sunset,
   Type,
 } from 'lucide-react';
 import {
+  DZIKIR_META,
   DZIKIR_PAGI,
   DZIKIR_PETANG,
+  DZIKIR_SHOLAT,
   DzikirPeriod,
-  RUMAYSHO_LINKS,
 } from '../data/dzikir';
 import { getTodayKey } from '../utils/dates';
 
 interface DzikirViewProps {
+  initialPeriod?: DzikirPeriod;
   todayDzikirPagiDone: boolean;
   todayDzikirPetangDone: boolean;
-  onMarkChecklistDone: (period: DzikirPeriod, done: boolean) => void;
+  onMarkChecklistDone: (period: 'pagi' | 'petang', done: boolean) => void;
 }
 
 const PROGRESS_KEY_PREFIX = 'istiqamah_dzikir_progress_';
@@ -34,20 +37,29 @@ function loadTodayDzikirCounts(): Record<string, number> {
 }
 
 export const DzikirView: React.FC<DzikirViewProps> = ({
+  initialPeriod,
   todayDzikirPagiDone,
   todayDzikirPetangDone,
   onMarkChecklistDone,
 }) => {
-  const defaultPeriod: DzikirPeriod = new Date().getHours() >= 15 ? 'petang' : 'pagi';
-  const [period, setPeriod] = useState<DzikirPeriod>(defaultPeriod);
+  const autoPeriod: DzikirPeriod = new Date().getHours() >= 15 ? 'petang' : 'pagi';
+  const [period, setPeriod] = useState<DzikirPeriod>(initialPeriod ?? autoPeriod);
   const [counts, setCounts] = useState<Record<string, number>>(loadTodayDzikirCounts);
   const [showLatin, setShowLatin] = useState(true);
   const [showTranslation, setShowTranslation] = useState(true);
   const [arabicScale, setArabicScale] = useState<number>(1);
 
-  const list = period === 'pagi' ? DZIKIR_PAGI : DZIKIR_PETANG;
-  const meta = RUMAYSHO_LINKS[period];
-  const isChecklistDone = period === 'pagi' ? todayDzikirPagiDone : todayDzikirPetangDone;
+  useEffect(() => {
+    if (initialPeriod) {
+      setPeriod(initialPeriod);
+    }
+  }, [initialPeriod]);
+
+  const list =
+    period === 'pagi' ? DZIKIR_PAGI : period === 'petang' ? DZIKIR_PETANG : DZIKIR_SHOLAT;
+  const meta = DZIKIR_META[period];
+  const isChecklistDone =
+    period === 'pagi' ? todayDzikirPagiDone : period === 'petang' ? todayDzikirPetangDone : false;
 
   useEffect(() => {
     try {
@@ -67,10 +79,11 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
       const next = Math.min(target, current + delta);
       const updated = { ...prev, [id]: next };
 
-      // Auto-check today's checklist when the very last dzikir in this period finishes
-      const nowAllDone = list.every((item) => (updated[item.id] ?? 0) >= item.count);
-      if (nowAllDone && !isChecklistDone) {
-        onMarkChecklistDone(period, true);
+      if (period === 'pagi' || period === 'petang') {
+        const nowAllDone = list.every((item) => (updated[item.id] ?? 0) >= item.count);
+        if (nowAllDone && !isChecklistDone) {
+          onMarkChecklistDone(period, true);
+        }
       }
       return updated;
     });
@@ -104,11 +117,11 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
       <section className="dzikir-header-card">
         <div className="dzikir-top-row">
           <div>
-            <h1 className="dzikir-main-title">Dzikir Pagi & Petang</h1>
+            <h1 className="dzikir-main-title">{meta.title}</h1>
             <p className="dzikir-time-hint">{meta.timeHint}</p>
           </div>
 
-          <div className="dzikir-period-switch" role="tablist" aria-label="Pilih waktu dzikir">
+          <div className="dzikir-period-switch three-col" role="tablist" aria-label="Pilih jenis dzikir">
             <button
               type="button"
               role="tab"
@@ -116,9 +129,9 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
               className={`dzikir-tab ${period === 'pagi' ? 'active' : ''}`}
               onClick={() => setPeriod('pagi')}
             >
-              <Sun size={16} />
-              Dzikir Pagi
-              {todayDzikirPagiDone && <Check size={14} />}
+              <Sun size={15} />
+              Pagi
+              {todayDzikirPagiDone && <Check size={13} />}
             </button>
             <button
               type="button"
@@ -127,9 +140,19 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
               className={`dzikir-tab ${period === 'petang' ? 'active' : ''}`}
               onClick={() => setPeriod('petang')}
             >
-              <Sunset size={16} />
-              Dzikir Petang
-              {todayDzikirPetangDone && <Check size={14} />}
+              <Sunset size={15} />
+              Petang
+              {todayDzikirPetangDone && <Check size={13} />}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={period === 'sholat'}
+              className={`dzikir-tab ${period === 'sholat' ? 'active' : ''}`}
+              onClick={() => setPeriod('sholat')}
+            >
+              <Sparkles size={15} />
+              Ba’da Sholat
             </button>
           </div>
         </div>
@@ -140,14 +163,19 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
             <span>
               Progres bacaan: <strong>{completedCount}/{list.length}</strong> ({progressPercent}%)
             </span>
-            <a
-              href={meta.url}
-              target="_blank"
-              rel="noreferrer"
-              className="dzikir-source-link"
-            >
-              {meta.label} <ExternalLink size={12} />
-            </a>
+            <span style={{ display: 'inline-flex', gap: 12, flexWrap: 'wrap' }}>
+              {meta.links.map((link) => (
+                <a
+                  key={link.url}
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="dzikir-source-link"
+                >
+                  {link.label} <ExternalLink size={12} />
+                </a>
+              ))}
+            </span>
           </div>
           <div className="dzikir-progress-track">
             <div className="dzikir-progress-fill" style={{ width: `${progressPercent}%` }} />
@@ -191,16 +219,18 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
           </div>
 
           <div className="dzikir-controls-group">
-            <button
-              type="button"
-              className={`btn btn-sm ${isChecklistDone ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => onMarkChecklistDone(period, !isChecklistDone)}
-            >
-              <CheckCircle2 size={15} />
-              {isChecklistDone
-                ? `Tercatat di Checklist (${period === 'pagi' ? 'Pagi' : 'Petang'})`
-                : `Tandai Selesai di Checklist`}
-            </button>
+            {(period === 'pagi' || period === 'petang') && (
+              <button
+                type="button"
+                className={`btn btn-sm ${isChecklistDone ? 'btn-primary' : 'btn-outline'}`}
+                onClick={() => onMarkChecklistDone(period, !isChecklistDone)}
+              >
+                <CheckCircle2 size={15} />
+                {isChecklistDone
+                  ? `Tercatat di Checklist`
+                  : `Tandai Selesai`}
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-outline btn-sm"
@@ -278,13 +308,15 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
 
                 {!isDone && item.count >= 10 && (
                   <div style={{ display: 'flex', gap: 6 }}>
-                    {item.count >= 100 && (
+                    {item.count >= 33 && (
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
-                        onClick={() => incrementItem(item.id, item.count, 10)}
+                        onClick={() =>
+                          incrementItem(item.id, item.count, item.count >= 100 ? 10 : 5)
+                        }
                       >
-                        +10
+                        +{item.count >= 100 ? 10 : 5}
                       </button>
                     )}
                     <button
@@ -307,9 +339,9 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
         <div className="status-banner success">
           <CheckCircle2 size={20} style={{ color: 'var(--primary)', flexShrink: 0 }} />
           <div>
-            <strong>Alhamdulillah!</strong> Seluruh bacaan Dzikir{' '}
-            {period === 'pagi' ? 'Pagi' : 'Petang'} telah selesai dibaca dan otomatis dicatat pada
-            checklist hari ini. Semoga Allah senantiasa menjaga dan memberkahi hari Anda.
+            <strong>Alhamdulillah!</strong> Seluruh bacaan {meta.title} telah selesai dibaca.
+            {(period === 'pagi' || period === 'petang') &&
+              ' Progres sudah otomatis dicatat pada checklist hari ini.'}
           </div>
         </div>
       )}

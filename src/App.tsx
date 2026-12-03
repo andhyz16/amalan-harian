@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BarChart3,
   BookHeart,
+  BookOpen,
+  BookText,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -9,11 +11,14 @@ import {
   Moon,
   Palette,
   SlidersHorizontal,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { ChecklistView } from './components/ChecklistView';
 import { DzikirView } from './components/DzikirView';
 import { ManageView } from './components/ManageView';
+import { QuranView } from './components/QuranView';
+import { SholatView } from './components/SholatView';
 import { StatsView } from './components/StatsView';
 import { DEFAULT_AMALAN_ITEMS } from './data/defaults';
 import { DzikirPeriod } from './data/dzikir';
@@ -30,11 +35,76 @@ import {
   validateImportedData,
 } from './utils/storage';
 
-const NAV_ITEMS: { id: TabId; label: string; desc: string; icon: React.FC<{ size?: number }> }[] = [
-  { id: 'today', label: 'Hari Ini', desc: 'Checklist amalan harian', icon: ClipboardCheck },
-  { id: 'dzikir', label: 'Dzikir', desc: 'Bacaan Pagi & Petang', icon: BookHeart },
-  { id: 'stats', label: 'Statistik', desc: 'Heatmap & tren konsistensi', icon: BarChart3 },
-  { id: 'manage', label: 'Amalan', desc: 'Kelola daftar & backup', icon: SlidersHorizontal },
+const DESKTOP_NAV_ITEMS: { id: TabId; label: string; icon: React.FC<{ size?: number }> }[] = [
+  { id: 'today', label: 'Hari Ini', icon: ClipboardCheck },
+  { id: 'quran', label: 'Al-Qur’an', icon: BookOpen },
+  { id: 'dzikir', label: 'Dzikir', icon: BookHeart },
+  { id: 'sholat', label: 'Sholat', icon: BookText },
+  { id: 'stats', label: 'Statistik', icon: BarChart3 },
+  { id: 'manage', label: 'Amalan', icon: SlidersHorizontal },
+];
+
+interface MobileMenuItem {
+  key: string;
+  tab: TabId;
+  dzikirMode?: DzikirPeriod;
+  label: string;
+  desc: string;
+  icon: React.FC<{ size?: number }>;
+}
+
+const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
+  {
+    key: 'today',
+    tab: 'today',
+    label: 'Hari Ini',
+    desc: 'Checklist amalan harian',
+    icon: ClipboardCheck,
+  },
+  {
+    key: 'quran',
+    tab: 'quran',
+    label: 'Al-Qur’an 30 Juz',
+    desc: '30 Juz & 114 Surah lengkap',
+    icon: BookOpen,
+  },
+  {
+    key: 'dzikir-pp',
+    tab: 'dzikir',
+    dzikirMode: new Date().getHours() >= 15 ? 'petang' : 'pagi',
+    label: 'Dzikir Pagi & Petang',
+    desc: 'Bacaan harian & penghitung',
+    icon: BookHeart,
+  },
+  {
+    key: 'dzikir-sholat',
+    tab: 'dzikir',
+    dzikirMode: 'sholat',
+    label: 'Dzikir Setelah Sholat',
+    desc: 'Bacaan ba’da sholat fardhu',
+    icon: Sparkles,
+  },
+  {
+    key: 'sholat',
+    tab: 'sholat',
+    label: 'Bacaan Sholat',
+    desc: 'Tuntunan sesuai sunnah Nabi ﷺ',
+    icon: BookText,
+  },
+  {
+    key: 'stats',
+    tab: 'stats',
+    label: 'Statistik',
+    desc: 'Kalender bulanan & heatmap',
+    icon: BarChart3,
+  },
+  {
+    key: 'manage',
+    tab: 'manage',
+    label: 'Amalan',
+    desc: 'Kelola daftar & backup',
+    icon: SlidersHorizontal,
+  },
 ];
 
 const THEME_OPTIONS: { id: ThemeId; label: string; swatch: string; bgPreview: string }[] = [
@@ -47,6 +117,8 @@ const THEME_OPTIONS: { id: ThemeId; label: string; swatch: string; bgPreview: st
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('today');
+  const [dzikirInitialMode, setDzikirInitialMode] = useState<DzikirPeriod | undefined>(undefined);
+  const [quranInitialSurah, setQuranInitialSurah] = useState<number | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(getTodayKey);
   const [data, setData] = useState<AppData>(loadAppData);
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
@@ -119,7 +191,7 @@ export const App: React.FC = () => {
   }, []);
 
   const handleMarkDzikirChecklist = useCallback(
-    (period: DzikirPeriod, done: boolean) => {
+    (period: 'pagi' | 'petang', done: boolean) => {
       const itemId = period === 'pagi' ? 'dzikir-pagi' : 'dzikir-petang';
       handleUpdateEntry(getTodayKey(), itemId, done);
       showToast(
@@ -130,6 +202,36 @@ export const App: React.FC = () => {
     },
     [handleUpdateEntry, showToast]
   );
+
+  const handleAddTilawahPage = useCallback(() => {
+    const dateKey = getTodayKey();
+    const now = new Date().toISOString();
+    setData((prev) => {
+      const existing = prev.records[dateKey] ?? {
+        date: dateKey,
+        entries: {},
+        updatedAt: now,
+      };
+      const currentVal = existing.entries['tilawah-halaman'];
+      const nextVal = (typeof currentVal === 'number' ? currentVal : 0) + 1;
+      return {
+        ...prev,
+        updatedAt: now,
+        records: {
+          ...prev.records,
+          [dateKey]: {
+            ...existing,
+            entries: {
+              ...existing.entries,
+              'tilawah-halaman': nextVal,
+            },
+            updatedAt: now,
+          },
+        },
+      };
+    });
+    showToast('+1 halaman Tilawah ditambahkan ke checklist hari ini.');
+  }, [showToast]);
 
   const handleUpdateNote = useCallback((dateKey: string, note: string) => {
     const now = new Date().toISOString();
@@ -255,7 +357,10 @@ export const App: React.FC = () => {
   const todayDzikirPagiDone = todayEntries?.['dzikir-pagi'] === true;
   const todayDzikirPetangDone = todayEntries?.['dzikir-petang'] === true;
 
-  const selectTab = (id: TabId) => {
+  const selectTab = (id: TabId, dzikirMode?: DzikirPeriod) => {
+    if (dzikirMode) {
+      setDzikirInitialMode(dzikirMode);
+    }
     setActiveTab(id);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -278,14 +383,14 @@ export const App: React.FC = () => {
 
           {/* Desktop Navigation */}
           <nav className="desktop-nav" aria-label="Navigasi utama">
-            {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+            {DESKTOP_NAV_ITEMS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 className={`nav-btn ${activeTab === id ? 'active' : ''}`}
                 onClick={() => selectTab(id)}
               >
-                <Icon size={16} />
+                <Icon size={15} />
                 {label}
               </button>
             ))}
@@ -366,23 +471,32 @@ export const App: React.FC = () => {
               aria-hidden="true"
             />
             <nav className="mobile-menu-sheet" aria-label="Menu utama ponsel">
-              {NAV_ITEMS.map(({ id, label, desc, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`mobile-sheet-item ${activeTab === id ? 'active' : ''}`}
-                  onClick={() => selectTab(id)}
-                >
-                  <span className="mobile-sheet-icon">
-                    <Icon size={19} />
-                  </span>
-                  <span className="mobile-sheet-text">
-                    <span className="mobile-sheet-title">{label}</span>
-                    <span className="mobile-sheet-desc">{desc}</span>
-                  </span>
-                  {activeTab === id && <Check size={17} style={{ color: 'var(--primary)' }} />}
-                </button>
-              ))}
+              {MOBILE_MENU_ITEMS.map(({ key, tab, dzikirMode, label, desc, icon: Icon }) => {
+                const isActive =
+                  activeTab === tab &&
+                  (tab !== 'dzikir' ||
+                    (dzikirMode === 'sholat'
+                      ? dzikirInitialMode === 'sholat'
+                      : dzikirInitialMode !== 'sholat'));
+
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`mobile-sheet-item ${isActive ? 'active' : ''}`}
+                    onClick={() => selectTab(tab, dzikirMode)}
+                  >
+                    <span className="mobile-sheet-icon">
+                      <Icon size={18} />
+                    </span>
+                    <span className="mobile-sheet-text">
+                      <span className="mobile-sheet-title">{label}</span>
+                      <span className="mobile-sheet-desc">{desc}</span>
+                    </span>
+                    {isActive && <Check size={16} style={{ color: 'var(--primary)' }} />}
+                  </button>
+                );
+              })}
             </nav>
           </>
         )}
@@ -402,11 +516,30 @@ export const App: React.FC = () => {
           />
         )}
 
+        {activeTab === 'quran' && (
+          <QuranView
+            initialSurah={quranInitialSurah}
+            onConsumeInitialSurah={() => setQuranInitialSurah(null)}
+            onAddTilawahPage={handleAddTilawahPage}
+          />
+        )}
+
         {activeTab === 'dzikir' && (
           <DzikirView
+            initialPeriod={dzikirInitialMode}
             todayDzikirPagiDone={todayDzikirPagiDone}
             todayDzikirPetangDone={todayDzikirPetangDone}
             onMarkChecklistDone={handleMarkDzikirChecklist}
+          />
+        )}
+
+        {activeTab === 'sholat' && (
+          <SholatView
+            onOpenDzikirSholat={() => selectTab('dzikir', 'sholat')}
+            onOpenQuranFatihah={() => {
+              setQuranInitialSurah(1);
+              selectTab('quran');
+            }}
           />
         )}
 
