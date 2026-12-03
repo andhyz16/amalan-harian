@@ -1,9 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Calendar, Flame, ShieldCheck, TrendingUp } from 'lucide-react';
+import {
+  Award,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  ShieldCheck,
+  TrendingUp,
+} from 'lucide-react';
 import { CATEGORIES } from '../data/defaults';
 import { AppData } from '../types';
 import {
   addDays,
+  formatDateKey,
   formatIndonesianDate,
   formatShortDate,
   getLastNDates,
@@ -25,19 +34,121 @@ interface StatsViewProps {
 }
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const FULL_MONTH_NAMES = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+const DAY_HEADERS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 export const StatsView: React.FC<StatsViewProps> = ({
   data,
   onJumpToDate,
   onChangeThreshold,
 }) => {
+  const todayKey = getTodayKey();
+  const todayDateObj = parseDateKey(todayKey);
+
+  const [calYear, setCalYear] = useState<number>(todayDateObj.getFullYear());
+  const [calMonth, setCalMonth] = useState<number>(todayDateObj.getMonth());
   const [rangeDays, setRangeDays] = useState<7 | 30>(7);
   const effectiveRange = rangeDays;
   const [hoveredHeat, setHoveredHeat] = useState<{ date: string; score: number } | null>(null);
   const [hoveredBar, setHoveredBar] = useState<{ date: string; score: number } | null>(null);
 
-  const todayKey = getTodayKey();
   const streak = useMemo(() => computeStreaks(data, todayKey), [data, todayKey]);
+
+  // Build monthly calendar grid & stats
+  const monthlyCalendar = useMemo(() => {
+    const firstDayOfMonth = new Date(calYear, calMonth, 1);
+    const startWeekday = firstDayOfMonth.getDay(); // 0=Sun..6=Sat
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+    const cells: (
+      | null
+      | {
+          day: number;
+          dateKey: string;
+          score: number;
+          level: 0 | 1 | 2 | 3 | 4;
+          isToday: boolean;
+          isFuture: boolean;
+          meetsTarget: boolean;
+          prayerCompleted: number;
+          prayerTotal: number;
+        }
+    )[] = [];
+
+    for (let i = 0; i < startWeekday; i++) {
+      cells.push(null);
+    }
+
+    let elapsedDays = 0;
+    let sumScore = 0;
+    let targetHitDays = 0;
+    let activeDays = 0;
+    let totalPrayersDone = 0;
+    let totalPrayersPossible = 0;
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateKey = formatDateKey(new Date(calYear, calMonth, day));
+      const isFuture = dateKey > todayKey;
+      const isToday = dateKey === todayKey;
+      const summary = isFuture
+        ? { score: 0, hasAnyActivity: false, prayerCompleted: 0, prayerTotal: 5 }
+        : computeDaySummary(data.items, data.records[dateKey], dateKey);
+
+      if (!isFuture) {
+        elapsedDays += 1;
+        sumScore += summary.score;
+        if (summary.hasAnyActivity) activeDays += 1;
+        if (summary.score >= data.streakThreshold) targetHitDays += 1;
+        totalPrayersDone += summary.prayerCompleted;
+        totalPrayersPossible += summary.prayerTotal;
+      }
+
+      cells.push({
+        day,
+        dateKey,
+        score: summary.score,
+        level: isFuture ? 0 : getScoreLevel(summary.score),
+        isToday,
+        isFuture,
+        meetsTarget: !isFuture && summary.score >= data.streakThreshold,
+        prayerCompleted: summary.prayerCompleted,
+        prayerTotal: summary.prayerTotal,
+      });
+    }
+
+    const avgMonth = elapsedDays > 0 ? Math.round(sumScore / elapsedDays) : 0;
+    return {
+      cells,
+      elapsedDays,
+      avgMonth,
+      targetHitDays,
+      activeDays,
+      totalPrayersDone,
+      totalPrayersPossible,
+    };
+  }, [calYear, calMonth, data, todayKey]);
+
+  const isCurrentMonth =
+    calYear === todayDateObj.getFullYear() && calMonth === todayDateObj.getMonth();
+
+  const shiftMonth = (delta: number) => {
+    const next = new Date(calYear, calMonth + delta, 1);
+    setCalYear(next.getFullYear());
+    setCalMonth(next.getMonth());
+  };
 
   const last7Summaries = useMemo(
     () =>
@@ -169,6 +280,115 @@ export const StatsView: React.FC<StatsViewProps> = ({
           </div>
           <div className="kpi-value">{streak.totalActiveDays}</div>
           <div className="kpi-sub">Hari dengan amalan tercatat</div>
+        </div>
+      </section>
+
+      {/* Monthly Progress Calendar */}
+      <section className="card">
+        <div className="card-header-row">
+          <div>
+            <h2 className="card-title">Kalender Progres Bulanan</h2>
+            <p className="card-subtitle">
+              Pantau skor setiap tanggal dalam sebulan — ketuk tanggal untuk membuka checklistnya
+            </p>
+          </div>
+          <div className="month-nav">
+            <button
+              type="button"
+              className="month-nav-btn"
+              aria-label="Bulan sebelumnya"
+              onClick={() => shiftMonth(-1)}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="month-nav-label">
+              {FULL_MONTH_NAMES[calMonth]} {calYear}
+            </span>
+            <button
+              type="button"
+              className="month-nav-btn"
+              aria-label="Bulan berikutnya"
+              disabled={isCurrentMonth}
+              onClick={() => shiftMonth(1)}
+            >
+              <ChevronRight size={16} />
+            </button>
+            {!isCurrentMonth && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => {
+                  setCalYear(todayDateObj.getFullYear());
+                  setCalMonth(todayDateObj.getMonth());
+                }}
+              >
+                Bulan Ini
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Monthly Mini Stats */}
+        <div className="month-summary-strip">
+          <div className="month-stat-pill">
+            <span className="month-stat-label">Rata-rata Bulan</span>
+            <strong>{monthlyCalendar.avgMonth}%</strong>
+          </div>
+          <div className="month-stat-pill">
+            <span className="month-stat-label">Capai Target ({data.streakThreshold}%+)</span>
+            <strong>
+              {monthlyCalendar.targetHitDays}/{monthlyCalendar.elapsedDays} hari
+            </strong>
+          </div>
+          <div className="month-stat-pill">
+            <span className="month-stat-label">Hari Aktif</span>
+            <strong>{monthlyCalendar.activeDays} hari</strong>
+          </div>
+          <div className="month-stat-pill">
+            <span className="month-stat-label">Sholat Wajib</span>
+            <strong>
+              {monthlyCalendar.totalPrayersDone}/{monthlyCalendar.totalPrayersPossible}
+            </strong>
+          </div>
+        </div>
+
+        {/* 7-Column Calendar Grid */}
+        <div className="month-cal-grid">
+          {DAY_HEADERS.map((d) => (
+            <div key={d} className="month-cal-dow">
+              {d}
+            </div>
+          ))}
+
+          {monthlyCalendar.cells.map((cell, idx) => {
+            if (!cell) {
+              return <div key={`empty-${idx}`} className="month-cal-empty" />;
+            }
+            return (
+              <button
+                key={cell.dateKey}
+                type="button"
+                disabled={cell.isFuture}
+                className={`month-cal-cell heat-l${cell.level} ${cell.isToday ? 'today' : ''} ${
+                  cell.isFuture ? 'future' : ''
+                }`}
+                onClick={() => !cell.isFuture && onJumpToDate(cell.dateKey)}
+                title={
+                  cell.isFuture
+                    ? cell.dateKey
+                    : `${formatIndonesianDate(cell.dateKey)} — Skor ${cell.score}% (Sholat ${cell.prayerCompleted}/${cell.prayerTotal})`
+                }
+              >
+                <span className="month-cal-day">{cell.day}</span>
+                {!cell.isFuture && (
+                  <span className="month-cal-score">
+                    {cell.score > 0 ? `${cell.score}%` : '–'}
+                  </span>
+                )}
+                {cell.meetsTarget && <span className="month-cal-dot" aria-hidden="true" />}
+              </button>
+            );
+          })}
         </div>
       </section>
 
