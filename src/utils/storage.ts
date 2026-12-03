@@ -1,9 +1,9 @@
 import { DEFAULT_AMALAN_ITEMS } from '../data/defaults';
-import { AppData, DayRecord, PrayerQuality } from '../types';
+import { AppData, DayRecord, PrayerQuality, ThemeId } from '../types';
 import { addDays, getTodayKey, isItemScheduledForDate } from './dates';
 
 const DATA_STORAGE_KEY = 'istiqamah_app_data_v1';
-const THEME_STORAGE_KEY = 'istiqamah_theme_v1';
+const THEME_STORAGE_KEY = 'istiqamah_theme_v2';
 
 const CURRENT_DATA_VERSION = 2;
 
@@ -74,18 +74,19 @@ export function saveAppData(data: AppData): void {
   }
 }
 
-export function loadTheme(): 'light' | 'dark' {
+const VALID_THEMES: ThemeId[] = ['emerald', 'sky', 'warm', 'rose', 'dark'];
+
+export function loadTheme(): ThemeId {
   try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'dark' || saved === 'light') return saved;
-    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark';
+    const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
+    if (saved && VALID_THEMES.includes(saved)) return saved;
   } catch {
     // Ignore
   }
-  return 'light';
+  return 'emerald';
 }
 
-export function saveTheme(theme: 'light' | 'dark'): void {
+export function saveTheme(theme: ThemeId): void {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {

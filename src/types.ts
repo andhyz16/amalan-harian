@@ -44,4 +44,6 @@ export interface AppData {
   updatedAt: string;
 }
 
-export type TabId = 'today' | 'stats' | 'manage';
+export type TabId = 'today' | 'dzikir' | 'stats' | 'manage';
+
+export type ThemeId = 'emerald' | 'sky' | 'warm' | 'rose' | 'dark';
