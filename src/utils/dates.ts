@@ -51,11 +51,12 @@ export function formatShortDate(dateKey: string): string {
 export function formatHijriDate(dateKey: string): string {
   const date = parseDateKey(dateKey);
   try {
-    return new Intl.DateTimeFormat('id-ID-u-ca-islamic', {
+    const formatted = new Intl.DateTimeFormat('id-ID-u-ca-islamic', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
     }).format(date);
+    return /\bH\.?$/i.test(formatted.trim()) ? formatted.trim() : `${formatted.trim()} H`;
   } catch {
     return '';
   }

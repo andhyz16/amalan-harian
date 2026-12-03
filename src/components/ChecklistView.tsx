@@ -63,20 +63,58 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
   const quote = DAILY_QUOTES[Math.abs(dayOfYear) % DAILY_QUOTES.length];
 
   // SVG Score Ring math
-  const radius = 48;
+  const radius = 38;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (summary.score / 100) * circumference;
 
   const hijriLabel = formatHijriDate(selectedDate);
 
+  const motivationText =
+    summary.score >= 90
+      ? 'MasyaAllah, hari yang sangat produktif dalam ibadah!'
+      : summary.score >= streak.threshold
+      ? 'Alhamdulillah, target istiqamah hari ini tercapai!'
+      : summary.score > 0
+      ? `Sedikit lagi menuju target ${streak.threshold}% hari ini`
+      : 'Awali hari dengan niat ikhlas dan sholat tepat waktu';
+
   return (
     <div className="section-stack">
-      {/* Hero Summary */}
+      {/* Compact, Balanced Hero Summary */}
       <section className="hero-card">
-        <div className="hero-pattern" />
-        <div className="hero-grid">
-          <div>
+        <div className="hero-glow" aria-hidden="true" />
+        <svg
+          className="hero-ornament"
+          viewBox="0 0 120 120"
+          fill="none"
+          aria-hidden="true"
+        >
+          <rect
+            x="22"
+            y="22"
+            width="76"
+            height="76"
+            rx="6"
+            stroke="currentColor"
+            strokeWidth="2.5"
+          />
+          <rect
+            x="22"
+            y="22"
+            width="76"
+            height="76"
+            rx="6"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            transform="rotate(45 60 60)"
+          />
+          <circle cx="60" cy="60" r="22" stroke="currentColor" strokeWidth="2" />
+        </svg>
+
+        <div className="hero-content">
+          <div className="hero-top-header">
             <div className="hero-bismillah arabic-text">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+
             <div className="date-nav">
               <button
                 type="button"
@@ -86,7 +124,21 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
               >
                 <ChevronLeft size={18} />
               </button>
-              <h1 className="hero-date-title">{formatIndonesianDate(selectedDate)}</h1>
+              <div className="date-nav-center">
+                <h1 className="hero-date-title">{formatIndonesianDate(selectedDate)}</h1>
+                <div className="hero-hijri">
+                  {hijriLabel && <span>{hijriLabel}</span>}
+                  {!isToday && (
+                    <button
+                      type="button"
+                      className="today-jump-btn"
+                      onClick={() => onSelectDate(todayKey)}
+                    >
+                      Hari Ini
+                    </button>
+                  )}
+                </div>
+              </div>
               <button
                 type="button"
                 className="date-nav-btn"
@@ -97,68 +149,68 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                 <ChevronRight size={18} />
               </button>
             </div>
-
-            <div className="hero-hijri">
-              {hijriLabel && <span>{hijriLabel} H</span>}
-              {!isToday && (
-                <button
-                  type="button"
-                  className="today-jump-btn"
-                  onClick={() => onSelectDate(todayKey)}
-                >
-                  Kembali ke Hari Ini
-                </button>
-              )}
-            </div>
-
-            <div className="hero-pills">
-              <div className="hero-pill gold">
-                <Flame size={15} />
-                <span>Streak {streak.currentStreak} hari</span>
-              </div>
-              <div className="hero-pill">
-                <Target size={15} />
-                <span>
-                  Sholat Wajib {summary.prayerCompleted}/{summary.prayerTotal}
-                </span>
-              </div>
-              <div className="hero-pill">
-                <Check size={15} />
-                <span>
-                  Amalan Tuntas {summary.completedCount}/{summary.totalCount}
-                </span>
-              </div>
-            </div>
           </div>
 
-          <div className="score-ring-wrap">
+          {/* Glass Summary Panel (Always Side-by-Side) */}
+          <div className="hero-glass-panel">
             <div className="score-ring-box">
-              <svg width="118" height="118" viewBox="0 0 118 118">
+              <svg width="92" height="92" viewBox="0 0 92 92">
                 <circle
-                  cx="59"
-                  cy="59"
+                  cx="46"
+                  cy="46"
                   r={radius}
                   fill="none"
-                  stroke="rgba(255,255,255,0.18)"
-                  strokeWidth="9"
+                  stroke="rgba(255,255,255,0.22)"
+                  strokeWidth="8"
                 />
                 <circle
-                  cx="59"
-                  cy="59"
+                  cx="46"
+                  cy="46"
                   r={radius}
                   fill="none"
-                  stroke={summary.score >= streak.threshold ? '#F3D98C' : '#7EE2BE'}
-                  strokeWidth="9"
+                  stroke={summary.score >= streak.threshold ? '#FFE599' : '#FFFFFF'}
+                  strokeWidth="8"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
                   strokeDashoffset={strokeDashoffset}
-                  transform="rotate(-90 59 59)"
+                  transform="rotate(-90 46 46)"
                   style={{ transition: 'stroke-dashoffset 0.35s ease' }}
                 />
               </svg>
               <div className="score-ring-center">
                 <div className="score-ring-val">{summary.score}%</div>
-                <div className="score-ring-label">Skor Harian</div>
+                <div className="score-ring-label">Skor</div>
+              </div>
+            </div>
+
+            <div className="hero-metrics-col">
+              <div className="hero-status-line">{motivationText}</div>
+              <div className="hero-stat-grid">
+                <div className="hero-mini-stat gold">
+                  <div className="hero-mini-top">
+                    <Flame size={13} />
+                    <span>Streak</span>
+                  </div>
+                  <strong>{streak.currentStreak} hari</strong>
+                </div>
+                <div className="hero-mini-stat">
+                  <div className="hero-mini-top">
+                    <Target size={13} />
+                    <span>Sholat</span>
+                  </div>
+                  <strong>
+                    {summary.prayerCompleted}/{summary.prayerTotal}
+                  </strong>
+                </div>
+                <div className="hero-mini-stat">
+                  <div className="hero-mini-top">
+                    <Check size={13} />
+                    <span>Tuntas</span>
+                  </div>
+                  <strong>
+                    {summary.completedCount}/{summary.totalCount}
+                  </strong>
+                </div>
               </div>
             </div>
           </div>
@@ -167,11 +219,10 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
 
       {/* Daily Motivation */}
       <div className="quote-strip">
-        <Sparkles size={18} className="quote-strip-icon" />
-        <div>
-          <p className="quote-text">“{quote.text}”</p>
-          <div className="quote-source">{quote.source}</div>
-        </div>
+        <Sparkles size={16} className="quote-strip-icon" />
+        <p className="quote-text">
+          “{quote.text}” <span className="quote-source">— {quote.source}</span>
+        </p>
       </div>
 
       {/* Category Sections */}
