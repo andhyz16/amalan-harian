@@ -82,16 +82,15 @@ export const SholatView: React.FC<SholatViewProps> = ({
       <div className="section-stack" style={{ gap: 14 }}>
         {BACAAN_SHOLAT_STEPS.map((step) => (
           <article key={step.id} className="dzikir-card">
-            <div className="dzikir-card-head" style={{ marginBottom: 10 }}>
-              <div className="dzikir-card-title-row">
+            <div className="dzikir-card-head-v2" style={{ marginBottom: 12 }}>
+              <div className="dzikir-card-meta-row">
                 <span className="dzikir-num">{step.stepNumber}</span>
-                <div>
-                  <h2 className="dzikir-card-title">{step.title}</h2>
-                  <p className="dzikir-time-hint" style={{ marginTop: 2 }}>
-                    {step.summary}
-                  </p>
-                </div>
+                <span className="dzikir-ref">Urutan ke-{step.stepNumber}</span>
               </div>
+              <h2 className="dzikir-card-title">{step.title}</h2>
+              <p className="dzikir-time-hint" style={{ marginTop: 3 }}>
+                {step.summary}
+              </p>
             </div>
 
             {step.openFatihahLink && (
@@ -115,7 +114,10 @@ export const SholatView: React.FC<SholatViewProps> = ({
                     className="dzikir-arabic arabic-text"
                     dir="rtl"
                     lang="ar"
-                    style={{ fontSize: `${1.5 * arabicScale}rem`, marginBottom: 10 }}
+                    style={{
+                      fontSize: `calc(1.48rem * var(--arabic-scale, 1) * ${arabicScale})`,
+                      marginBottom: 10,
+                    }}
                   >
                     {variant.arabic}
                   </div>

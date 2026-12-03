@@ -1,11 +1,20 @@
 import React, { useRef, useState } from 'react';
-import { Database, Download, Plus, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { Database, Download, Plus, RotateCcw, Trash2, Type, Upload } from 'lucide-react';
 import { CATEGORIES } from '../data/defaults';
-import { AmalanItem, AmalanType, CategoryId, ScheduleMode } from '../types';
+import {
+  AmalanItem,
+  AmalanType,
+  ArabicFontId,
+  CategoryId,
+  FontSettings,
+  ScheduleMode,
+} from '../types';
 
 interface ManageViewProps {
   items: AmalanItem[];
   totalRecords: number;
+  fontSettings: FontSettings;
+  onChangeFontSettings: (next: FontSettings) => void;
   onAddItem: (item: AmalanItem) => void;
   onToggleItem: (id: string) => void;
   onUpdateTarget: (id: string, target: number) => void;
@@ -51,6 +60,8 @@ const OPTIONAL_PRESETS: {
 export const ManageView: React.FC<ManageViewProps> = ({
   items,
   totalRecords,
+  fontSettings,
+  onChangeFontSettings,
   onAddItem,
   onToggleItem,
   onUpdateTarget,
@@ -104,11 +115,109 @@ export const ManageView: React.FC<ManageViewProps> = ({
 
   return (
     <div className="section-stack">
+      {/* Font & Typography Settings */}
+      <section className="card">
+        <div className="card-header-row" style={{ marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Type size={19} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+            <div>
+              <h2 className="card-title">Pengaturan Huruf & Kenyamanan Baca</h2>
+              <p className="card-subtitle">
+                Atur ukuran teks aplikasi dan jenis huruf Arab untuk Dzikir, Sholat, dan Al-Qur’an
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="font-settings-stack">
+          <div className="font-setting-row">
+            <span className="form-label">Ukuran Teks Aplikasi</span>
+            <div className="pill-toggle">
+              {[
+                { label: 'Kecil', val: 0.92 },
+                { label: 'Normal', val: 1 },
+                { label: 'Besar', val: 1.08 },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  className={fontSettings.uiScale === opt.val ? 'active' : ''}
+                  onClick={() => onChangeFontSettings({ ...fontSettings, uiScale: opt.val })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="font-setting-row">
+            <span className="form-label">Ukuran Huruf Arab</span>
+            <div className="pill-toggle">
+              {[
+                { label: 'Kecil', val: 0.9 },
+                { label: 'Normal', val: 1 },
+                { label: 'Besar', val: 1.15 },
+                { label: 'Sangat Besar', val: 1.32 },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  className={fontSettings.arabicScale === opt.val ? 'active' : ''}
+                  onClick={() => onChangeFontSettings({ ...fontSettings, arabicScale: opt.val })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="font-setting-row">
+            <span className="form-label">Jenis Huruf Arab</span>
+            <div className="pill-toggle">
+              {(
+                [
+                  { id: 'amiri', label: 'Amiri (Klasik)' },
+                  { id: 'scheherazade', label: 'Scheherazade (Tegas)' },
+                  { id: 'noto', label: 'Noto Naskh' },
+                ] as { id: ArabicFontId; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={fontSettings.arabicFont === opt.id ? 'active' : ''}
+                  onClick={() => onChangeFontSettings({ ...fontSettings, arabicFont: opt.id })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="font-preview-box">
+            <div
+              className="arabic-text"
+              dir="rtl"
+              lang="ar"
+              style={{
+                fontSize: `calc(1.45rem * var(--arabic-scale, 1))`,
+                lineHeight: 2,
+                textAlign: 'right',
+              }}
+            >
+              سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ
+            </div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: 4 }}>
+              Pratinjau ukuran teks aplikasi & huruf Arab yang sedang aktif.
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Add Optional / Custom Amalan Form */}
       <section className="card">
         <div className="card-header-row">
           <div>
-            <h2 className="card-title">Pengaturan — Tambah Amalan Harian (Opsional)</h2>
+            <h2 className="card-title">Tambah Amalan Harian (Opsional)</h2>
             <p className="card-subtitle">
               Tambahkan amalan tambahan sesuai kebutuhan Anda. Amalan opsional tidak mengurangi
               skor harian bila belum sempat dikerjakan.

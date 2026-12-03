@@ -352,7 +352,9 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       className="quran-ayat-ar arabic-text"
                       dir="rtl"
                       lang="ar"
-                      style={{ fontSize: `${1.65 * arabicScale}rem` }}
+                      style={{
+                        fontSize: `calc(1.6rem * var(--arabic-scale, 1) * ${arabicScale})`,
+                      }}
                     >
                       {ayat.teksArab}
                     </div>

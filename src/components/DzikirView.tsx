@@ -253,24 +253,22 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
 
           return (
             <article key={item.id} className={`dzikir-card ${isDone ? 'done' : ''}`}>
-              <div className="dzikir-card-head">
-                <div className="dzikir-card-title-row">
+              <div className="dzikir-card-head-v2">
+                <div className="dzikir-card-meta-row">
                   <span className="dzikir-num">{idx + 1}</span>
-                  <div>
-                    <h2 className="dzikir-card-title">{item.title}</h2>
-                    {item.source && <span className="dzikir-ref">{item.source}</span>}
-                  </div>
+                  <span className={`dzikir-count-badge ${isDone ? 'done' : ''}`}>
+                    {isDone ? 'Selesai ✓' : item.countLabel}
+                  </span>
                 </div>
-                <span className={`dzikir-count-badge ${isDone ? 'done' : ''}`}>
-                  {isDone ? 'Selesai ✓' : item.countLabel}
-                </span>
+                <h2 className="dzikir-card-title">{item.title}</h2>
+                {item.source && <span className="dzikir-ref">{item.source}</span>}
               </div>
 
               <div
                 className="dzikir-arabic arabic-text"
                 dir="rtl"
                 lang="ar"
-                style={{ fontSize: `${1.55 * arabicScale}rem` }}
+                style={{ fontSize: `calc(1.5rem * var(--arabic-scale, 1) * ${arabicScale})` }}
               >
                 {item.arabic}
               </div>

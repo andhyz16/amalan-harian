@@ -47,4 +47,12 @@ export interface AppData {
 
 export type TabId = 'today' | 'quran' | 'dzikir' | 'sholat' | 'stats' | 'manage';
 
-export type ThemeId = 'emerald' | 'sky' | 'warm' | 'rose' | 'dark';
+export type ThemeId = 'light' | 'dark';
+
+export type ArabicFontId = 'amiri' | 'scheherazade' | 'noto';
+
+export interface FontSettings {
+  uiScale: number; // 0.92 | 1 | 1.08
+  arabicScale: number; // 0.9 | 1 | 1.15 | 1.32
+  arabicFont: ArabicFontId;
+}

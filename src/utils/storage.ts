@@ -1,9 +1,10 @@
 import { DEFAULT_AMALAN_ITEMS } from '../data/defaults';
-import { AppData, DayRecord, PrayerQuality, ThemeId } from '../types';
+import { AppData, DayRecord, FontSettings, PrayerQuality, ThemeId } from '../types';
 import { addDays, getTodayKey, isItemScheduledForDate } from './dates';
 
 const DATA_STORAGE_KEY = 'istiqamah_app_data_v1';
-const THEME_STORAGE_KEY = 'istiqamah_theme_v2';
+const THEME_STORAGE_KEY = 'istiqamah_theme_v3';
+const FONT_STORAGE_KEY = 'istiqamah_font_v1';
 
 const CURRENT_DATA_VERSION = 2;
 
@@ -74,21 +75,51 @@ export function saveAppData(data: AppData): void {
   }
 }
 
-const VALID_THEMES: ThemeId[] = ['emerald', 'sky', 'warm', 'rose', 'dark'];
-
 export function loadTheme(): ThemeId {
   try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
-    if (saved && VALID_THEMES.includes(saved)) return saved;
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
   } catch {
     // Ignore
   }
-  return 'emerald';
+  return 'light';
 }
 
 export function saveTheme(theme: ThemeId): void {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Ignore
+  }
+}
+
+export const DEFAULT_FONT_SETTINGS: FontSettings = {
+  uiScale: 1,
+  arabicScale: 1,
+  arabicFont: 'amiri',
+};
+
+export function loadFontSettings(): FontSettings {
+  try {
+    const raw = localStorage.getItem(FONT_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_FONT_SETTINGS };
+    const parsed = JSON.parse(raw) as Partial<FontSettings>;
+    return {
+      uiScale: typeof parsed.uiScale === 'number' ? parsed.uiScale : 1,
+      arabicScale: typeof parsed.arabicScale === 'number' ? parsed.arabicScale : 1,
+      arabicFont:
+        parsed.arabicFont === 'scheherazade' || parsed.arabicFont === 'noto'
+          ? parsed.arabicFont
+          : 'amiri',
+    };
+  } catch {
+    return { ...DEFAULT_FONT_SETTINGS };
+  }
+}
+
+export function saveFontSettings(settings: FontSettings): void {
+  try {
+    localStorage.setItem(FONT_STORAGE_KEY, JSON.stringify(settings));
   } catch {
     // Ignore
   }

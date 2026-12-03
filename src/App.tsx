@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   BookHeart,
@@ -9,9 +9,9 @@ import {
   ClipboardCheck,
   Menu,
   Moon,
-  Palette,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   X,
 } from 'lucide-react';
 import { ChecklistView } from './components/ChecklistView';
@@ -22,15 +22,25 @@ import { SholatView } from './components/SholatView';
 import { StatsView } from './components/StatsView';
 import { DEFAULT_AMALAN_ITEMS } from './data/defaults';
 import { DzikirPeriod } from './data/dzikir';
-import { AmalanItem, AppData, EntryValue, TabId, ThemeId } from './types';
+import {
+  AmalanItem,
+  AppData,
+  ArabicFontId,
+  EntryValue,
+  FontSettings,
+  TabId,
+  ThemeId,
+} from './types';
 import { getTodayKey } from './utils/dates';
 import { computeStreaks } from './utils/metrics';
 import {
   createInitialAppData,
   loadAppData,
+  loadFontSettings,
   loadTheme,
   mergeAppData,
   saveAppData,
+  saveFontSettings,
   saveTheme,
   validateImportedData,
 } from './utils/storage';
@@ -102,18 +112,16 @@ const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     key: 'manage',
     tab: 'manage',
     label: 'Pengaturan',
-    desc: 'Tambah amalan opsional & backup',
+    desc: 'Atur font, amalan opsional & backup',
     icon: SlidersHorizontal,
   },
 ];
 
-const THEME_OPTIONS: { id: ThemeId; label: string; swatch: string; bgPreview: string }[] = [
-  { id: 'emerald', label: 'Zamrud Cerah', swatch: '#0D8A65', bgPreview: '#F3FAF7' },
-  { id: 'sky', label: 'Langit Pagi', swatch: '#1D6FD8', bgPreview: '#F2F8FF' },
-  { id: 'warm', label: 'Krem Hangat', swatch: '#C47A1E', bgPreview: '#FDF9F1' },
-  { id: 'rose', label: 'Sakura Cerah', swatch: '#C84B78', bgPreview: '#FEF5F8' },
-  { id: 'dark', label: 'Malam Tenang', swatch: '#24B486', bgPreview: '#111B19' },
-];
+const ARABIC_FONT_STACK: Record<ArabicFontId, string> = {
+  amiri: "'Amiri', serif",
+  scheherazade: "'Scheherazade New', 'Amiri', serif",
+  noto: "'Noto Naskh Arabic', 'Amiri', serif",
+};
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('today');
@@ -122,11 +130,9 @@ export const App: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayKey);
   const [data, setData] = useState<AppData>(loadAppData);
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
+  const [fontSettings, setFontSettings] = useState<FontSettings>(loadFontSettings);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; isError?: boolean } | null>(null);
-
-  const themePickerRef = useRef<HTMLDivElement>(null);
 
   const showToast = useCallback((message: string, isError = false) => {
     setToast({ message, isError });
@@ -138,28 +144,25 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // Apply & save theme
+  // Apply & save theme (Terang / Gelap)
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     saveTheme(theme);
   }, [theme]);
 
+  // Apply & save font settings globally
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = `${16 * fontSettings.uiScale}px`;
+    root.style.setProperty('--arabic-scale', String(fontSettings.arabicScale));
+    root.style.setProperty('--arabic-font', ARABIC_FONT_STACK[fontSettings.arabicFont]);
+    saveFontSettings(fontSettings);
+  }, [fontSettings]);
+
   // Persist app data locally
   useEffect(() => {
     saveAppData(data);
   }, [data]);
-
-  // Close theme dropdown when clicking outside
-  useEffect(() => {
-    if (!themeMenuOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (themePickerRef.current && !themePickerRef.current.contains(e.target as Node)) {
-        setThemeMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [themeMenuOpen]);
 
   const todayKey = getTodayKey();
   const streak = useMemo(() => computeStreaks(data, todayKey), [data, todayKey]);
@@ -352,7 +355,6 @@ export const App: React.FC = () => {
     showToast('Seluruh catatan lokal telah direset.');
   }, [showToast]);
 
-  const activeThemeMeta = THEME_OPTIONS.find((t) => t.id === theme) ?? THEME_OPTIONS[0];
   const todayEntries = data.records[todayKey]?.entries;
   const todayDzikirPagiDone = todayEntries?.['dzikir-pagi'] === true;
   const todayDzikirPetangDone = todayEntries?.['dzikir-petang'] === true;
@@ -402,63 +404,31 @@ export const App: React.FC = () => {
             className={`mobile-menu-trigger ${mobileMenuOpen ? 'open' : ''}`}
             aria-expanded={mobileMenuOpen}
             aria-label="Buka menu navigasi"
-            onClick={() => {
-              setMobileMenuOpen((v) => !v);
-              setThemeMenuOpen(false);
-            }}
+            onClick={() => setMobileMenuOpen((v) => !v)}
           >
             {mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}
           </button>
 
-          {/* Theme Color Picker */}
-          <div className="topbar-actions" ref={themePickerRef}>
+          {/* Crisp 2-Mode Toggle: Terang / Gelap */}
+          <div className="topbar-actions">
             <button
               type="button"
-              className="theme-picker-btn"
-              aria-expanded={themeMenuOpen}
-              aria-label="Pilih tema warna"
-              onClick={() => {
-                setThemeMenuOpen((v) => !v);
-                setMobileMenuOpen(false);
-              }}
+              className="theme-toggle-btn"
+              aria-label={theme === 'light' ? 'Beralih ke mode gelap' : 'Beralih ke mode terang'}
+              onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
             >
-              <span
-                className="theme-dot"
-                style={{ backgroundColor: activeThemeMeta.swatch }}
-              />
-              <Palette size={16} />
-              <span className="theme-picker-label">Warna</span>
+              {theme === 'light' ? (
+                <>
+                  <Moon size={15} />
+                  <span>Gelap</span>
+                </>
+              ) : (
+                <>
+                  <Sun size={15} />
+                  <span>Terang</span>
+                </>
+              )}
             </button>
-
-            {themeMenuOpen && (
-              <div className="theme-popover" role="menu" aria-label="Pilihan warna tema">
-                <div className="theme-popover-title">Pilih Warna Tampilan</div>
-                {THEME_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="menuitem"
-                    className={`theme-option ${theme === opt.id ? 'active' : ''}`}
-                    onClick={() => {
-                      setTheme(opt.id);
-                      setThemeMenuOpen(false);
-                    }}
-                  >
-                    <span
-                      className="theme-swatch-pair"
-                      style={{ backgroundColor: opt.bgPreview, borderColor: opt.swatch }}
-                    >
-                      <span
-                        className="theme-swatch-inner"
-                        style={{ backgroundColor: opt.swatch }}
-                      />
-                    </span>
-                    <span className="theme-option-name">{opt.label}</span>
-                    {theme === opt.id && <Check size={15} className="theme-check" />}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         </div>
 
@@ -558,6 +528,8 @@ export const App: React.FC = () => {
           <ManageView
             items={data.items}
             totalRecords={Object.keys(data.records).length}
+            fontSettings={fontSettings}
+            onChangeFontSettings={setFontSettings}
             onAddItem={handleAddItem}
             onToggleItem={handleToggleItem}
             onUpdateTarget={handleUpdateTarget}
