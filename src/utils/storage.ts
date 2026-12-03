@@ -1,9 +1,8 @@
 import { DEFAULT_AMALAN_ITEMS } from '../data/defaults';
-import { AppData, DayRecord, GitHubSyncConfig, PrayerQuality } from '../types';
+import { AppData, DayRecord, PrayerQuality } from '../types';
 import { addDays, getTodayKey, isItemScheduledForDate } from './dates';
 
 const DATA_STORAGE_KEY = 'istiqamah_app_data_v1';
-const GITHUB_CONFIG_KEY = 'istiqamah_github_sync_v1';
 const THEME_STORAGE_KEY = 'istiqamah_theme_v1';
 
 const CURRENT_DATA_VERSION = 2;
@@ -72,34 +71,6 @@ export function saveAppData(data: AppData): void {
     localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(data));
   } catch {
     // Ignore storage quota errors gracefully
-  }
-}
-
-export function loadGitHubConfig(): GitHubSyncConfig {
-  try {
-    const raw = localStorage.getItem(GITHUB_CONFIG_KEY);
-    if (!raw) {
-      return { token: '', gistId: '', autoSync: false, lastSyncedAt: null };
-    }
-    const parsed = JSON.parse(raw) as Partial<GitHubSyncConfig>;
-    return {
-      token: parsed.token ?? '',
-      gistId: parsed.gistId ?? '',
-      autoSync: Boolean(parsed.autoSync),
-      lastSyncedAt: parsed.lastSyncedAt ?? null,
-      username: parsed.username,
-      gistUrl: parsed.gistUrl,
-    };
-  } catch {
-    return { token: '', gistId: '', autoSync: false, lastSyncedAt: null };
-  }
-}
-
-export function saveGitHubConfig(config: GitHubSyncConfig): void {
-  try {
-    localStorage.setItem(GITHUB_CONFIG_KEY, JSON.stringify(config));
-  } catch {
-    // Ignore
   }
 }
 

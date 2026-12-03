@@ -44,15 +44,4 @@ export interface AppData {
   updatedAt: string;
 }
 
-export interface GitHubSyncConfig {
-  token: string;
-  gistId: string;
-  autoSync: boolean;
-  lastSyncedAt: string | null;
-  username?: string;
-  gistUrl?: string;
-}
-
-export type SyncStatus = 'idle' | 'syncing' | 'success' | 'error';
-
-export type TabId = 'today' | 'stats' | 'manage' | 'github';
+export type TabId = 'today' | 'stats' | 'manage';

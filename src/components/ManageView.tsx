@@ -1,24 +1,32 @@
-import React, { useState } from 'react';
-import { Plus, RotateCcw, Trash2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Database, Download, Plus, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { CATEGORIES } from '../data/defaults';
 import { AmalanItem, AmalanType, CategoryId, ScheduleMode } from '../types';
 
 interface ManageViewProps {
   items: AmalanItem[];
+  totalRecords: number;
   onAddItem: (item: AmalanItem) => void;
   onToggleItem: (id: string) => void;
   onUpdateTarget: (id: string, target: number) => void;
   onDeleteItem: (id: string) => void;
   onResetDefaults: () => void;
+  onExportJson: () => void;
+  onImportJson: (file: File) => void;
+  onClearAllData: () => void;
 }
 
 export const ManageView: React.FC<ManageViewProps> = ({
   items,
+  totalRecords,
   onAddItem,
   onToggleItem,
   onUpdateTarget,
   onDeleteItem,
   onResetDefaults,
+  onExportJson,
+  onImportJson,
+  onClearAllData,
 }) => {
   const [name, setName] = useState('');
   const [subtitle, setSubtitle] = useState('');
@@ -29,6 +37,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
   const [step, setStep] = useState(1);
   const [weight, setWeight] = useState(5);
   const [schedule, setSchedule] = useState<ScheduleMode>('daily');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -341,6 +350,66 @@ export const ManageView: React.FC<ManageViewProps> = ({
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* Local Backup Section */}
+      <section className="card">
+        <div className="card-header-row">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Database size={19} style={{ color: 'var(--primary)' }} />
+            <div>
+              <h2 className="card-title">Backup & Data Browser</h2>
+              <p className="card-subtitle">
+                Tersimpan <strong>{totalRecords} hari</strong> riwayat amalan secara lokal di perangkat ini
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-outline btn-sm" onClick={onExportJson}>
+            <Download size={15} />
+            Export Backup (JSON)
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload size={15} />
+            Import Backup (JSON)
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onImportJson(file);
+              e.target.value = '';
+            }}
+          />
+
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            style={{ marginLeft: 'auto' }}
+            onClick={() => {
+              if (
+                window.confirm(
+                  'Hapus seluruh catatan amalan di perangkat ini? Pastikan Anda sudah export backup terlebih dahulu.'
+                )
+              ) {
+                onClearAllData();
+              }
+            }}
+          >
+            <Trash2 size={14} />
+            Hapus Semua Data
+          </button>
         </div>
       </section>
     </div>
