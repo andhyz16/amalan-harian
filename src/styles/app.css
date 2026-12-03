@@ -566,6 +566,16 @@ textarea {
   cursor: pointer;
 }
 
+.maghrib-badge {
+  background: rgba(255, 243, 196, 0.22);
+  border: 1px solid rgba(255, 243, 196, 0.42);
+  color: #fff8dc;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
 .hero-glass-panel {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -1859,15 +1869,21 @@ textarea {
 }
 
 .month-cal-day {
-  font-size: 0.85rem;
-  font-weight: 700;
+  font-size: 0.88rem;
+  font-weight: 800;
   line-height: 1;
 }
 
+.month-cal-greg {
+  font-size: 0.62rem;
+  opacity: 0.72;
+  line-height: 1.1;
+}
+
 .month-cal-score {
-  font-size: 0.69rem;
-  font-weight: 600;
-  opacity: 0.88;
+  font-size: 0.66rem;
+  font-weight: 700;
+  opacity: 0.92;
 }
 
 .month-cal-dot {

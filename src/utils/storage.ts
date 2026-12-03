@@ -6,7 +6,7 @@ const DATA_STORAGE_KEY = 'istiqamah_app_data_v1';
 const THEME_STORAGE_KEY = 'istiqamah_theme_v3';
 const FONT_STORAGE_KEY = 'istiqamah_font_v1';
 
-const CURRENT_DATA_VERSION = 2;
+const CURRENT_DATA_VERSION = 3;
 
 export function createInitialAppData(): AppData {
   return {

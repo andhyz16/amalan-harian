@@ -17,9 +17,10 @@ import { CATEGORIES, DAILY_QUOTES } from '../data/defaults';
 import { AmalanItem, DayRecord, EntryValue, PrayerQuality } from '../types';
 import {
   addDays,
-  formatHijriDate,
-  formatIndonesianDate,
+  formatGregorianDate,
+  formatHijriFullWithWeekday,
   getTodayKey,
+  isAfterMaghribNow,
   parseDateKey,
 } from '../utils/dates';
 import {
@@ -89,7 +90,9 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (summary.score / 100) * circumference;
 
-  const hijriLabel = formatHijriDate(selectedDate);
+  const hijriFullLabel = formatHijriFullWithWeekday(selectedDate);
+  const gregorianLabel = formatGregorianDate(selectedDate);
+  const isEveningCycle = isToday && isAfterMaghribNow();
 
   const motivationText =
     summary.score >= 90
@@ -147,9 +150,12 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                 <ChevronLeft size={18} />
               </button>
               <div className="date-nav-center">
-                <h1 className="hero-date-title">{formatIndonesianDate(selectedDate)}</h1>
+                <h1 className="hero-date-title">{hijriFullLabel}</h1>
                 <div className="hero-hijri">
-                  {hijriLabel && <span>{hijriLabel}</span>}
+                  <span>{gregorianLabel} M</span>
+                  {isEveningCycle && (
+                    <span className="maghrib-badge">Masuk Hari Baru (Ba’da Maghrib)</span>
+                  )}
                   {!isToday && (
                     <button
                       type="button"

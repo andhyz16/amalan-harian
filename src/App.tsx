@@ -28,10 +28,15 @@ import {
   ArabicFontId,
   EntryValue,
   FontSettings,
+  IslamicCalendarSettings,
   TabId,
   ThemeId,
 } from './types';
-import { getTodayKey } from './utils/dates';
+import {
+  getTodayKey,
+  loadCalendarSettings,
+  saveCalendarSettings,
+} from './utils/dates';
 import { computeStreaks } from './utils/metrics';
 import {
   createInitialAppData,
@@ -131,6 +136,8 @@ export const App: React.FC = () => {
   const [data, setData] = useState<AppData>(loadAppData);
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
   const [fontSettings, setFontSettings] = useState<FontSettings>(loadFontSettings);
+  const [calendarSettings, setCalendarSettings] =
+    useState<IslamicCalendarSettings>(loadCalendarSettings);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; isError?: boolean } | null>(null);
 
@@ -163,6 +170,16 @@ export const App: React.FC = () => {
   useEffect(() => {
     saveAppData(data);
   }, [data]);
+
+  const handleChangeCalendarSettings = useCallback(
+    (next: IslamicCalendarSettings) => {
+      saveCalendarSettings(next);
+      setCalendarSettings(next);
+      setSelectedDate(getTodayKey());
+      showToast('Pengaturan kalender Hijriah & waktu Maghrib diperbarui.');
+    },
+    [showToast]
+  );
 
   const todayKey = getTodayKey();
   const streak = useMemo(() => computeStreaks(data, todayKey), [data, todayKey]);
@@ -530,6 +547,8 @@ export const App: React.FC = () => {
             totalRecords={Object.keys(data.records).length}
             fontSettings={fontSettings}
             onChangeFontSettings={setFontSettings}
+            calendarSettings={calendarSettings}
+            onChangeCalendarSettings={handleChangeCalendarSettings}
             onAddItem={handleAddItem}
             onToggleItem={handleToggleItem}
             onUpdateTarget={handleUpdateTarget}

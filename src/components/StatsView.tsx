@@ -12,12 +12,15 @@ import { CATEGORIES } from '../data/defaults';
 import { AppData } from '../types';
 import {
   addDays,
-  formatDateKey,
-  formatIndonesianDate,
-  formatShortDate,
+  formatGregorianDate,
+  formatHijriFullWithWeekday,
+  formatHijriShort,
+  getHijriMonthDays,
+  getHijriParts,
   getLastNDates,
   getTodayKey,
   parseDateKey,
+  shiftHijriMonth,
 } from '../utils/dates';
 import {
   computeCategoryStats,
@@ -33,22 +36,7 @@ interface StatsViewProps {
   onChangeThreshold: (threshold: number) => void;
 }
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const FULL_MONTH_NAMES = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
-];
-const DAY_HEADERS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const DAY_HEADERS = ['Ahd', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 export const StatsView: React.FC<StatsViewProps> = ({
   data,
@@ -56,10 +44,10 @@ export const StatsView: React.FC<StatsViewProps> = ({
   onChangeThreshold,
 }) => {
   const todayKey = getTodayKey();
-  const todayDateObj = parseDateKey(todayKey);
+  const todayHijri = getHijriParts(todayKey);
 
-  const [calYear, setCalYear] = useState<number>(todayDateObj.getFullYear());
-  const [calMonth, setCalMonth] = useState<number>(todayDateObj.getMonth());
+  const [calYear, setCalYear] = useState<number>(todayHijri.year);
+  const [calMonth, setCalMonth] = useState<number>(todayHijri.month);
   const [rangeDays, setRangeDays] = useState<7 | 30>(7);
   const effectiveRange = rangeDays;
   const [hoveredHeat, setHoveredHeat] = useState<{ date: string; score: number } | null>(null);
@@ -67,16 +55,16 @@ export const StatsView: React.FC<StatsViewProps> = ({
 
   const streak = useMemo(() => computeStreaks(data, todayKey), [data, todayKey]);
 
-  // Build monthly calendar grid & stats
+  // Build Hijri monthly calendar grid & stats
   const monthlyCalendar = useMemo(() => {
-    const firstDayOfMonth = new Date(calYear, calMonth, 1);
-    const startWeekday = firstDayOfMonth.getDay(); // 0=Sun..6=Sat
-    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const monthInfo = getHijriMonthDays(calMonth, calYear, todayKey);
+    const firstWeekday = monthInfo.days.length > 0 ? monthInfo.days[0].weekday : 0;
 
     const cells: (
       | null
       | {
-          day: number;
+          hijriDay: number;
+          gregorianShort: string;
           dateKey: string;
           score: number;
           level: 0 | 1 | 2 | 3 | 4;
@@ -88,7 +76,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
         }
     )[] = [];
 
-    for (let i = 0; i < startWeekday; i++) {
+    for (let i = 0; i < firstWeekday; i++) {
       cells.push(null);
     }
 
@@ -99,8 +87,8 @@ export const StatsView: React.FC<StatsViewProps> = ({
     let totalPrayersDone = 0;
     let totalPrayersPossible = 0;
 
-    for (let day = 1; day <= daysInMonth; day++) {
-      const dateKey = formatDateKey(new Date(calYear, calMonth, day));
+    for (const dayObj of monthInfo.days) {
+      const { dateKey } = dayObj;
       const isFuture = dateKey > todayKey;
       const isToday = dateKey === todayKey;
       const summary = isFuture
@@ -117,7 +105,8 @@ export const StatsView: React.FC<StatsViewProps> = ({
       }
 
       cells.push({
-        day,
+        hijriDay: dayObj.hijriDay,
+        gregorianShort: dayObj.gregorianShort,
         dateKey,
         score: summary.score,
         level: isFuture ? 0 : getScoreLevel(summary.score),
@@ -131,6 +120,9 @@ export const StatsView: React.FC<StatsViewProps> = ({
 
     const avgMonth = elapsedDays > 0 ? Math.round(sumScore / elapsedDays) : 0;
     return {
+      monthName: monthInfo.monthName,
+      year: monthInfo.year,
+      gregorianRange: monthInfo.gregorianRange,
       cells,
       elapsedDays,
       avgMonth,
@@ -141,13 +133,12 @@ export const StatsView: React.FC<StatsViewProps> = ({
     };
   }, [calYear, calMonth, data, todayKey]);
 
-  const isCurrentMonth =
-    calYear === todayDateObj.getFullYear() && calMonth === todayDateObj.getMonth();
+  const isCurrentMonth = calYear === todayHijri.year && calMonth === todayHijri.month;
 
   const shiftMonth = (delta: number) => {
-    const next = new Date(calYear, calMonth + delta, 1);
-    setCalYear(next.getFullYear());
-    setCalMonth(next.getMonth());
+    const next = shiftHijriMonth(calMonth, calYear, delta);
+    setCalYear(next.year);
+    setCalMonth(next.month);
   };
 
   const last7Summaries = useMemo(
@@ -206,17 +197,16 @@ export const StatsView: React.FC<StatsViewProps> = ({
 
       for (let d = 0; d < 7; d++) {
         const dateKey = addDays(startKey, w * 7 + d);
-        const dateObj = parseDateKey(dateKey);
         const isFuture = dateKey > todayKey;
         const summary = isFuture
           ? { score: 0 }
           : computeDaySummary(data.items, data.records[dateKey], dateKey);
 
         if (d === 0) {
-          const m = dateObj.getMonth();
-          if (m !== lastMonth) {
-            monthLabel = MONTH_NAMES[m];
-            lastMonth = m;
+          const h = getHijriParts(dateKey);
+          if (h.month !== lastMonth) {
+            monthLabel = h.monthShort;
+            lastMonth = h.month;
           }
         }
 
@@ -283,31 +273,33 @@ export const StatsView: React.FC<StatsViewProps> = ({
         </div>
       </section>
 
-      {/* Monthly Progress Calendar */}
+      {/* Monthly Progress Calendar (Hijriah) */}
       <section className="card">
         <div className="card-header-row">
           <div>
-            <h2 className="card-title">Kalender Progres Bulanan</h2>
+            <h2 className="card-title">Kalender Progres Bulanan (Hijriah)</h2>
             <p className="card-subtitle">
-              Pantau skor setiap tanggal dalam sebulan — ketuk tanggal untuk membuka checklistnya
+              {monthlyCalendar.gregorianRange
+                ? `Bertepatan ${monthlyCalendar.gregorianRange} · ketuk tanggal untuk membuka checklist`
+                : 'Ketuk tanggal untuk membuka checklist hari tersebut'}
             </p>
           </div>
           <div className="month-nav">
             <button
               type="button"
               className="month-nav-btn"
-              aria-label="Bulan sebelumnya"
+              aria-label="Bulan Hijriah sebelumnya"
               onClick={() => shiftMonth(-1)}
             >
               <ChevronLeft size={16} />
             </button>
             <span className="month-nav-label">
-              {FULL_MONTH_NAMES[calMonth]} {calYear}
+              {monthlyCalendar.monthName} {monthlyCalendar.year} H
             </span>
             <button
               type="button"
               className="month-nav-btn"
-              aria-label="Bulan berikutnya"
+              aria-label="Bulan Hijriah berikutnya"
               disabled={isCurrentMonth}
               onClick={() => shiftMonth(1)}
             >
@@ -318,8 +310,8 @@ export const StatsView: React.FC<StatsViewProps> = ({
                 type="button"
                 className="btn btn-outline btn-sm"
                 onClick={() => {
-                  setCalYear(todayDateObj.getFullYear());
-                  setCalMonth(todayDateObj.getMonth());
+                  setCalYear(todayHijri.year);
+                  setCalMonth(todayHijri.month);
                 }}
               >
                 Bulan Ini
@@ -375,15 +367,14 @@ export const StatsView: React.FC<StatsViewProps> = ({
                 onClick={() => !cell.isFuture && onJumpToDate(cell.dateKey)}
                 title={
                   cell.isFuture
-                    ? cell.dateKey
-                    : `${formatIndonesianDate(cell.dateKey)} — Skor ${cell.score}% (Sholat ${cell.prayerCompleted}/${cell.prayerTotal})`
+                    ? `${formatHijriFullWithWeekday(cell.dateKey)} (${formatGregorianDate(cell.dateKey)})`
+                    : `${formatHijriFullWithWeekday(cell.dateKey)} (${formatGregorianDate(cell.dateKey)}) — Skor ${cell.score}%`
                 }
               >
-                <span className="month-cal-day">{cell.day}</span>
-                {!cell.isFuture && (
-                  <span className="month-cal-score">
-                    {cell.score > 0 ? `${cell.score}%` : '–'}
-                  </span>
+                <span className="month-cal-day">{cell.hijriDay}</span>
+                <span className="month-cal-greg">{cell.gregorianShort}</span>
+                {!cell.isFuture && cell.score > 0 && (
+                  <span className="month-cal-score">{cell.score}%</span>
                 )}
                 {cell.meetsTarget && <span className="month-cal-dot" aria-hidden="true" />}
               </button>
@@ -399,7 +390,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
             <h2 className="card-title">Peta Konsistensi Amalan (6 Bulan Terakhir)</h2>
             <p className="card-subtitle">
               {hoveredHeat
-                ? `${formatIndonesianDate(hoveredHeat.date)} — Skor ${hoveredHeat.score}% (klik kotak untuk membuka hari tersebut)`
+                ? `${formatHijriFullWithWeekday(hoveredHeat.date)} (${formatGregorianDate(hoveredHeat.date)}) — Skor ${hoveredHeat.score}%`
                 : 'Arahkan kursor atau klik tanggal mana saja untuk melihat detail checklist hari tersebut'}
             </p>
           </div>
@@ -494,7 +485,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
             <h2 className="card-title">Grafik Tren Skor Harian</h2>
             <p className="card-subtitle">
               {hoveredBar
-                ? `${formatIndonesianDate(hoveredBar.date)} — Skor ${hoveredBar.score}%`
+                ? `${formatHijriFullWithWeekday(hoveredBar.date)} — Skor ${hoveredBar.score}%`
                 : `Menampilkan tren ${effectiveRange} hari terakhir beserta garis target streak (${data.streakThreshold}%)`}
             </p>
           </div>
@@ -607,7 +598,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
                       fontSize="10"
                       fill="var(--text-muted)"
                     >
-                      {formatShortDate(day.date)}
+                      {formatHijriShort(day.date)}
                     </text>
                   )}
                 </g>

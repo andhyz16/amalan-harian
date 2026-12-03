@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Database, Download, Plus, RotateCcw, Trash2, Type, Upload } from 'lucide-react';
+import { Calendar, Database, Download, Plus, RotateCcw, Trash2, Type, Upload } from 'lucide-react';
 import { CATEGORIES } from '../data/defaults';
 import {
   AmalanItem,
@@ -7,6 +7,7 @@ import {
   ArabicFontId,
   CategoryId,
   FontSettings,
+  IslamicCalendarSettings,
   ScheduleMode,
 } from '../types';
 
@@ -15,6 +16,8 @@ interface ManageViewProps {
   totalRecords: number;
   fontSettings: FontSettings;
   onChangeFontSettings: (next: FontSettings) => void;
+  calendarSettings: IslamicCalendarSettings;
+  onChangeCalendarSettings: (next: IslamicCalendarSettings) => void;
   onAddItem: (item: AmalanItem) => void;
   onToggleItem: (id: string) => void;
   onUpdateTarget: (id: string, target: number) => void;
@@ -62,6 +65,8 @@ export const ManageView: React.FC<ManageViewProps> = ({
   totalRecords,
   fontSettings,
   onChangeFontSettings,
+  calendarSettings,
+  onChangeCalendarSettings,
   onAddItem,
   onToggleItem,
   onUpdateTarget,
@@ -115,6 +120,64 @@ export const ManageView: React.FC<ManageViewProps> = ({
 
   return (
     <div className="section-stack">
+      {/* Islamic Calendar & Maghrib Boundary Settings */}
+      <section className="card">
+        <div className="card-header-row" style={{ marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Calendar size={19} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+            <div>
+              <h2 className="card-title">Kalender Hijriah & Waktu Maghrib</h2>
+              <p className="card-subtitle">
+                Hari baru dalam Islam dimulai saat masuk Maghrib — atur jam Maghrib kota Anda dan
+                penyesuaian tanggal Hijriah bila diperlukan
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="font-settings-stack">
+          <div className="font-setting-row">
+            <label className="form-label" htmlFor="maghrib-time">
+              Jam Masuk Maghrib (Awal Hari Baru)
+            </label>
+            <input
+              id="maghrib-time"
+              type="time"
+              className="form-input"
+              style={{ width: 130 }}
+              value={calendarSettings.maghribTime}
+              onChange={(e) => {
+                if (e.target.value) {
+                  onChangeCalendarSettings({ ...calendarSettings, maghribTime: e.target.value });
+                }
+              }}
+            />
+          </div>
+
+          <div className="font-setting-row">
+            <span className="form-label">Penyesuaian Tanggal Hijriah</span>
+            <div className="pill-toggle">
+              {[
+                { label: '-1 hari', val: -1 },
+                { label: 'Otomatis', val: 0 },
+                { label: '+1 hari', val: 1 },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  className={calendarSettings.hijriOffset === opt.val ? 'active' : ''}
+                  onClick={() =>
+                    onChangeCalendarSettings({ ...calendarSettings, hijriOffset: opt.val })
+                  }
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Font & Typography Settings */}
       <section className="card">
         <div className="card-header-row" style={{ marginBottom: 14 }}>

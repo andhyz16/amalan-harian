@@ -56,3 +56,8 @@ export interface FontSettings {
   arabicScale: number; // 0.9 | 1 | 1.15 | 1.32
   arabicFont: ArabicFontId;
 }
+
+export interface IslamicCalendarSettings {
+  maghribTime: string; // HH:MM, default '18:00'
+  hijriOffset: number; // -2..+2 days adjustment for rukyat/local hilal
+}
