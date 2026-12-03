@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BookOpen,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Flame,
+  Heart,
   Minus,
   Plus,
   Sparkles,
@@ -51,6 +54,25 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
   const todayKey = getTodayKey();
   const isToday = selectedDate === todayKey;
   const isFutureBlocked = selectedDate >= todayKey;
+  const [niatExpanded, setNiatExpanded] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('istiqamah_niat_collapsed') !== '1';
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleNiat = () => {
+    setNiatExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('istiqamah_niat_collapsed', next ? '0' : '1');
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
 
   const scheduledItems = getScheduledItems(items, selectedDate);
   const summary = computeDaySummary(items, record, selectedDate);
@@ -225,6 +247,46 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
         </p>
       </div>
 
+      {/* Pengingat Niat & Semangat Beramal */}
+      <section className="niat-card">
+        <button
+          type="button"
+          className="niat-header-btn"
+          aria-expanded={niatExpanded}
+          onClick={toggleNiat}
+        >
+          <span className="niat-title-wrap">
+            <Heart size={15} className="niat-icon" />
+            <span className="niat-title">Pengingat Niat — Bukan untuk Riya</span>
+          </span>
+          <span className="niat-toggle-hint">
+            {niatExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </span>
+        </button>
+
+        {niatExpanded && (
+          <div className="niat-body">
+            <p className="niat-desc">
+              Catatan ini tersimpan <strong>privat hanya di perangkat Anda</strong> — bukan untuk
+              riya atau pamer, melainkan sebagai cermin muhasabah agar kita terus berproses,
+              menjaga semangat beramal, dan tidak kendor ketika melihat jejak kebaikan yang telah
+              dijalani sebelumnya.
+            </p>
+            <div className="niat-hadith-list">
+              <div className="niat-hadith-item">
+                “Bersemangatlah atas hal-hal yang bermanfaat bagimu, mintalah pertolongan kepada
+                Allah, dan janganlah engkau lemah (patah semangat).”{' '}
+                <strong>(HR. Muslim no. 2664)</strong>
+              </div>
+              <div className="niat-hadith-item">
+                “Amalan yang paling dicintai Allah adalah amalan yang paling kontinu (rutin),
+                walaupun sedikit.” <strong>(HR. Bukhari no. 6465 & Muslim no. 783)</strong>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* Category Sections */}
       {CATEGORIES.map((category) => {
         const catItems = scheduledItems.filter((item) => item.category === category.id);
@@ -378,6 +440,7 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                       <div>
                         <div className={`amalan-name ${checked ? 'done-text' : ''}`}>
                           {item.name}
+                          {item.isOptional && <span className="optional-tag">Opsional</span>}
                           {item.tag && <span className="schedule-tag">{item.tag}</span>}
                           {item.schedule !== 'daily' && (
                             <span className="schedule-tag">
@@ -395,7 +458,7 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                         color: checked ? 'var(--primary)' : 'var(--text-muted)',
                       }}
                     >
-                      +{item.weight} poin
+                      {item.isOptional ? (checked ? 'Tercatat ✓' : 'Opsional') : `+${item.weight} poin`}
                     </span>
                   </div>
                 );

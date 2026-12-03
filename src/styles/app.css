@@ -757,6 +757,131 @@ textarea {
   white-space: nowrap;
 }
 
+/* Pengingat Niat Card */
+.niat-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--primary-border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.niat-header-btn {
+  width: 100%;
+  border: none;
+  background: var(--primary-soft);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--primary);
+}
+
+.niat-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.niat-icon {
+  flex-shrink: 0;
+}
+
+.niat-title {
+  font-size: 0.83rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.niat-toggle-hint {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.8;
+}
+
+.niat-body {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.niat-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.niat-hadith-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.niat-hadith-item {
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  border-left: 3px solid var(--primary);
+  padding: 8px 11px;
+  border-radius: 0 9px 9px 0;
+}
+
+.niat-hadith-item strong {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.optional-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+}
+
+/* Optional Preset Chips */
+.preset-block {
+  margin-bottom: 16px;
+}
+
+.preset-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.preset-chip {
+  border: 1px dashed var(--primary-border);
+  background: var(--primary-soft);
+  color: var(--primary);
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.preset-chip:hover {
+  background: var(--primary);
+  color: #ffffff;
+  border-style: solid;
+}
+
 /* Cards & Sections */
 .card {
   background: var(--bg-elevated);

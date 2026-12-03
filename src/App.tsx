@@ -41,7 +41,7 @@ const DESKTOP_NAV_ITEMS: { id: TabId; label: string; icon: React.FC<{ size?: num
   { id: 'dzikir', label: 'Dzikir', icon: BookHeart },
   { id: 'sholat', label: 'Sholat', icon: BookText },
   { id: 'stats', label: 'Statistik', icon: BarChart3 },
-  { id: 'manage', label: 'Amalan', icon: SlidersHorizontal },
+  { id: 'manage', label: 'Pengaturan', icon: SlidersHorizontal },
 ];
 
 interface MobileMenuItem {
@@ -101,8 +101,8 @@ const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
   {
     key: 'manage',
     tab: 'manage',
-    label: 'Amalan',
-    desc: 'Kelola daftar & backup',
+    label: 'Pengaturan',
+    desc: 'Tambah amalan opsional & backup',
     icon: SlidersHorizontal,
   },
 ];

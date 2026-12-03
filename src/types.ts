@@ -25,6 +25,7 @@ export interface AmalanItem {
   schedule: ScheduleMode;
   active: boolean;
   isCustom?: boolean;
+  isOptional?: boolean;
 }
 
 export type EntryValue = PrayerQuality | boolean | number;

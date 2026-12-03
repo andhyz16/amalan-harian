@@ -76,6 +76,7 @@ export function computeDaySummary(
   let totalWeight = 0;
   let earnedWeight = 0;
   let completedCount = 0;
+  let trackedCount = 0;
   let prayerTotalWeight = 0;
   let prayerEarnedWeight = 0;
   let prayerCompleted = 0;
@@ -85,9 +86,16 @@ export function computeDaySummary(
   for (const item of scheduled) {
     const val = record?.entries?.[item.id];
     const ratio = getEntryRatio(item, val);
+    if (ratio > 0) hasAnyActivity = true;
+
+    if (item.isOptional) {
+      // Optional deeds never penalize the score denominator
+      continue;
+    }
+
+    trackedCount += 1;
     totalWeight += item.weight;
     earnedWeight += item.weight * ratio;
-    if (ratio > 0) hasAnyActivity = true;
     if (ratio >= 0.85) completedCount += 1;
 
     if (item.category === 'sholat_wajib') {
@@ -108,7 +116,7 @@ export function computeDaySummary(
     earnedWeight,
     totalWeight,
     completedCount,
-    totalCount: scheduled.length,
+    totalCount: trackedCount,
     prayerScore,
     prayerCompleted,
     prayerTotal,
@@ -208,7 +216,7 @@ export function computeCategoryStats(
     for (const dateKey of dates) {
       const rec = data.records[dateKey];
       const scheduled = getScheduledItems(data.items, dateKey).filter(
-        (i) => i.category === category
+        (i) => i.category === category && !i.isOptional
       );
       if (scheduled.length === 0) continue;
 

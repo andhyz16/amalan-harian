@@ -16,6 +16,38 @@ interface ManageViewProps {
   onClearAllData: () => void;
 }
 
+const OPTIONAL_PRESETS: {
+  name: string;
+  subtitle: string;
+  category: CategoryId;
+}[] = [
+  {
+    name: 'Membaca Surah Al-Waqi’ah',
+    subtitle: 'Amalan sunnah di malam hari',
+    category: 'tilawah',
+  },
+  {
+    name: 'Hafalan / Murojaah Al-Qur’an',
+    subtitle: 'Menjaga dan menambah hafalan harian',
+    category: 'tilawah',
+  },
+  {
+    name: 'Menyimak Kajian / Baca Buku Islami',
+    subtitle: 'Menambah ilmu agama minimal 10–15 menit',
+    category: 'amal',
+  },
+  {
+    name: 'Sholat Syuruq / Isyraq',
+    subtitle: '2 rakaat setelah matahari terbit',
+    category: 'sholat_sunnah',
+  },
+  {
+    name: 'Olahraga Ringan / Jalan Pagi',
+    subtitle: 'Menjaga amanah kesehatan jasmani',
+    category: 'amal',
+  },
+];
+
 export const ManageView: React.FC<ManageViewProps> = ({
   items,
   totalRecords,
@@ -31,6 +63,7 @@ export const ManageView: React.FC<ManageViewProps> = ({
   const [name, setName] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [category, setCategory] = useState<CategoryId>('amal');
+  const [isOptional, setIsOptional] = useState<boolean>(true);
   const [type, setType] = useState<Exclude<AmalanType, 'prayer'>>('boolean');
   const [target, setTarget] = useState(10);
   const [unit, setUnit] = useState('kali');
@@ -50,10 +83,11 @@ export const ManageView: React.FC<ManageViewProps> = ({
       subtitle: subtitle.trim() || undefined,
       category,
       type,
-      weight: Math.max(1, Math.min(20, Number(weight) || 5)),
+      weight: isOptional ? 0 : Math.max(1, Math.min(20, Number(weight) || 5)),
       schedule,
       active: true,
       isCustom: true,
+      isOptional,
       ...(type === 'counter'
         ? {
             target: Math.max(1, Number(target) || 1),
@@ -70,14 +104,38 @@ export const ManageView: React.FC<ManageViewProps> = ({
 
   return (
     <div className="section-stack">
-      {/* Add Custom Amalan Form */}
+      {/* Add Optional / Custom Amalan Form */}
       <section className="card">
         <div className="card-header-row">
           <div>
-            <h2 className="card-title">Tambah Amalan Custom</h2>
+            <h2 className="card-title">Pengaturan — Tambah Amalan Harian (Opsional)</h2>
             <p className="card-subtitle">
-              Sesuaikan checklist dengan target ibadah harian atau pekanan Anda sendiri
+              Tambahkan amalan tambahan sesuai kebutuhan Anda. Amalan opsional tidak mengurangi
+              skor harian bila belum sempat dikerjakan.
             </p>
+          </div>
+        </div>
+
+        {/* Quick Preset Suggestions */}
+        <div className="preset-block">
+          <div className="preset-label">Pilih cepat contoh amalan opsional:</div>
+          <div className="preset-chips">
+            {OPTIONAL_PRESETS.map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                className="preset-chip"
+                onClick={() => {
+                  setName(preset.name);
+                  setSubtitle(preset.subtitle);
+                  setCategory(preset.category);
+                  setIsOptional(true);
+                  setType('boolean');
+                }}
+              >
+                + {preset.name}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -200,19 +258,36 @@ export const ManageView: React.FC<ManageViewProps> = ({
           </div>
 
           <div className="form-field">
-            <label className="form-label" htmlFor="amalan-weight">
-              Bobot Poin (1 – 15)
+            <label className="form-label" htmlFor="amalan-optional">
+              Sifat Amalan
             </label>
-            <input
-              id="amalan-weight"
-              type="number"
-              min={1}
-              max={15}
-              className="form-input"
-              value={weight}
-              onChange={(e) => setWeight(Number(e.target.value))}
-            />
+            <select
+              id="amalan-optional"
+              className="form-select"
+              value={isOptional ? 'optional' : 'scored'}
+              onChange={(e) => setIsOptional(e.target.value === 'optional')}
+            >
+              <option value="optional">Opsional (tidak mengurangi skor jika terlewat)</option>
+              <option value="scored">Target Utama (dihitung dalam skor harian)</option>
+            </select>
           </div>
+
+          {!isOptional && (
+            <div className="form-field">
+              <label className="form-label" htmlFor="amalan-weight">
+                Bobot Poin (1 – 15)
+              </label>
+              <input
+                id="amalan-weight"
+                type="number"
+                min={1}
+                max={15}
+                className="form-input"
+                value={weight}
+                onChange={(e) => setWeight(Number(e.target.value))}
+              />
+            </div>
+          )}
 
           <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
             <button type="submit" className="btn btn-primary">
@@ -287,8 +362,11 @@ export const ManageView: React.FC<ManageViewProps> = ({
                       <div className="manage-row-info">
                         <div className="amalan-name">
                           {item.name}
+                          {item.isOptional && <span className="optional-tag">Opsional</span>}
                           {item.tag && <span className="schedule-tag">{item.tag}</span>}
-                          {item.isCustom && <span className="schedule-tag">Custom</span>}
+                          {item.isCustom && !item.isOptional && (
+                            <span className="schedule-tag">Custom</span>
+                          )}
                           {item.schedule !== 'daily' && (
                             <span className="schedule-tag">
                               {item.schedule === 'jumat' ? 'Jumat' : 'Senin/Kamis'}
@@ -296,7 +374,9 @@ export const ManageView: React.FC<ManageViewProps> = ({
                           )}
                         </div>
                         <div className="manage-row-meta">
-                          <span>Bobot {item.weight} poin</span>
+                          <span>
+                            {item.isOptional ? 'Amalan tambahan opsional' : `Bobot ${item.weight} poin`}
+                          </span>
                           {item.type === 'counter' && (
                             <label className="inline-target-editor">
                               <span>· Target:</span>
