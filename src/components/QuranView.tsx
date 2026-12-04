@@ -7,15 +7,22 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  Globe,
+  Hash,
   List,
   Plus,
   RefreshCw,
   Search,
-  SlidersHorizontal,
+  Sparkles,
   Type,
   X,
 } from 'lucide-react';
 import { JUZ_LIST } from '../data/juzList';
+import {
+  getJuzForMushafPage,
+  getPrimarySurahForPage,
+  SURAH_MUSHAF_PAGE,
+} from '../data/surahPages';
 
 interface SurahSummary {
   nomor: number;
@@ -43,11 +50,6 @@ interface BookmarkState {
   ayatNomor: number;
 }
 
-interface MushafPageMeta {
-  juz: number;
-  surahName: string;
-}
-
 interface QuranViewProps {
   initialSurah?: number | null;
   onConsumeInitialSurah?: () => void;
@@ -66,15 +68,6 @@ function pad3(n: number): string {
 
 function getMushafImageUrl(page: number): string {
   return `https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master/${pad3(page)}.png`;
-}
-
-function getJuzForPage(page: number): number {
-  let juz = 1;
-  for (const j of JUZ_LIST) {
-    if (page >= j.mushafPage) juz = j.juz;
-    else break;
-  }
-  return juz;
 }
 
 function loadBookmark(): BookmarkState | null {
@@ -121,7 +114,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   });
 
-  const [browseMode, setBrowseMode] = useState<'juz' | 'surah'>('juz');
+  const [browseMode, setBrowseMode] = useState<'juz' | 'surah'>('surah');
   const [surahs, setSurahs] = useState<SurahSummary[]>(() => {
     try {
       const cached = localStorage.getItem(SURAH_LIST_CACHE_KEY);
@@ -150,15 +143,16 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [mushafBookmark, setMushafBookmark] = useState<number | null>(loadMushafBookmark);
   const [mushafImgLoaded, setMushafImgLoaded] = useState(false);
   const [mushafImgError, setMushafImgError] = useState(false);
-  const [mushafMenuOpen, setMushafMenuOpen] = useState(false);
+
+  // Floating Glass Overlay Menu & Surah/Juz Picker Modal (matching user reference!)
+  const [mushafOverlayOpen, setMushafOverlayOpen] = useState(false);
+  const [pickerModalOpen, setPickerModalOpen] = useState(false);
+  const [pickerTab, setPickerTab] = useState<'surah' | 'juz'>('surah');
+  const [pickerSearch, setPickerSearch] = useState('');
+  const [pageJumpOpen, setPageJumpOpen] = useState(false);
   const [pageJumpInput, setPageJumpInput] = useState(String(loadMushafLastPage()));
-  const [pageMeta, setPageMeta] = useState<MushafPageMeta>({
-    juz: getJuzForPage(loadMushafLastPage()),
-    surahName: '',
-  });
 
   const surahCacheRef = useRef<Map<number, SurahDetail>>(new Map());
-  const pageMetaCacheRef = useRef<Map<number, MushafPageMeta>>(new Map());
   const touchStartXRef = useRef<number | null>(null);
 
   const surahMap = useMemo(() => {
@@ -167,9 +161,15 @@ export const QuranView: React.FC<QuranViewProps> = ({
     return map;
   }, [surahs]);
 
+  const currentMushafJuz = getJuzForMushafPage(mushafPage);
+  const currentMushafSurahNum = getPrimarySurahForPage(mushafPage);
+  const currentMushafSurah = surahMap.get(currentMushafSurahNum);
+
   const switchReadMode = (next: 'ayat' | 'mushaf') => {
     setReadMode(next);
-    setMushafMenuOpen(false);
+    setMushafOverlayOpen(false);
+    setPickerModalOpen(false);
+    setPageJumpOpen(false);
     try {
       localStorage.setItem(QURAN_MODE_KEY, next);
     } catch {
@@ -212,6 +212,9 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
     setMushafPage(clamped);
     setPageJumpInput(String(clamped));
+    setMushafOverlayOpen(false);
+    setPickerModalOpen(false);
+    setPageJumpOpen(false);
     try {
       localStorage.setItem(MUSHAF_LAST_PAGE_KEY, String(clamped));
     } catch {
@@ -219,11 +222,9 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   };
 
-  // Fetch Surah header metadata & preload adjacent pages smoothly
+  // Preload adjacent Mushaf pages silently
   useEffect(() => {
     if (readMode !== 'mushaf') return;
-
-    // Preload next & previous page images silently
     if (mushafPage < 604) {
       const nextImg = new Image();
       nextImg.src = getMushafImageUrl(mushafPage + 1);
@@ -232,44 +233,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
       const prevImg = new Image();
       prevImg.src = getMushafImageUrl(mushafPage - 1);
     }
-
-    const cached = pageMetaCacheRef.current.get(mushafPage);
-    if (cached) {
-      setPageMeta(cached);
-      return;
-    }
-
-    setPageMeta({ juz: getJuzForPage(mushafPage), surahName: '' });
-
-    let cancelled = false;
-    fetch(`https://api.quran.com/api/v4/verses/by_page/${mushafPage}?per_page=1&fields=chapter_id,juz_number`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then(
-        (
-          json: {
-            verses?: { verse_key: string; juz_number: number }[];
-          } | null
-        ) => {
-          if (cancelled || !json?.verses?.[0]) return;
-          const v = json.verses[0];
-          const chId = Number(v.verse_key.split(':')[0]);
-          const surahName = surahMap.get(chId)?.namaLatin ?? '';
-          const meta: MushafPageMeta = {
-            juz: v.juz_number || getJuzForPage(mushafPage),
-            surahName,
-          };
-          pageMetaCacheRef.current.set(mushafPage, meta);
-          setPageMeta(meta);
-        }
-      )
-      .catch(() => {
-        // Ignore non-critical header metadata failure
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [readMode, mushafPage, surahMap]);
+  }, [readMode, mushafPage]);
 
   const openSurah = async (surahNomor: number, scrollToAyat?: number) => {
     setSurahError(null);
@@ -321,7 +285,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
     return () => window.clearTimeout(timer);
   }, [activeSurah, pendingScrollAyat]);
 
-  // Toggleable Per-Ayat Bookmark (ketuk lagi untuk menghilangkan)
+  // Toggleable Per-Ayat Bookmark
   const toggleAyatBookmark = (surahNomor: number, surahNama: string, ayatNomor: number) => {
     const isSame = bookmark?.surahNomor === surahNomor && bookmark?.ayatNomor === ayatNomor;
     if (isSame) {
@@ -351,7 +315,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   };
 
-  // Toggleable Mushaf Page Bookmark (ketuk lagi untuk menghilangkan)
+  // Toggleable Mushaf Page Bookmark
   const toggleMushafBookmark = (pageNum: number) => {
     if (mushafBookmark === pageNum) {
       setMushafBookmark(null);
@@ -370,14 +334,31 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   };
 
-  const clearMushafBookmark = () => {
-    setMushafBookmark(null);
-    try {
-      localStorage.removeItem(MUSHAF_BOOKMARK_KEY);
-    } catch {
-      // Ignore
+  // Group Surahs by Juz (for the Juz 1..30 grouped Surah Picker Sheet!)
+  const groupedSurahsByJuz = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    const list = q
+      ? surahs.filter(
+          (s) =>
+            s.namaLatin.toLowerCase().includes(q) ||
+            s.arti.toLowerCase().includes(q) ||
+            String(s.nomor) === q
+        )
+      : surahs;
+
+    const groups: { juz: number; items: SurahSummary[] }[] = [];
+    for (const s of list) {
+      const page = SURAH_MUSHAF_PAGE[s.nomor] ?? 1;
+      const juz = getJuzForMushafPage(page);
+      const last = groups[groups.length - 1];
+      if (!last || last.juz !== juz) {
+        groups.push({ juz, items: [s] });
+      } else {
+        last.items.push(s);
+      }
     }
-  };
+    return groups;
+  }, [surahs, pickerSearch]);
 
   const filteredSurahs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -404,11 +385,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
             touchStartXRef.current = e.touches[0]?.clientX ?? null;
           }}
           onTouchEnd={(e) => {
-            if (touchStartXRef.current === null) return;
+            if (touchStartXRef.current === null || mushafOverlayOpen || pickerModalOpen) return;
             const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
             const dx = endX - touchStartXRef.current;
             touchStartXRef.current = null;
-            // RTL Mushaf swipe: swipe right -> next page, swipe left -> previous page
             if (dx > 55 && mushafPage < 604) {
               goToMushafPage(mushafPage + 1);
             } else if (dx < -55 && mushafPage > 1) {
@@ -416,12 +396,29 @@ export const QuranView: React.FC<QuranViewProps> = ({
             }
           }}
         >
-          {/* Minimal Top Bar (Juz · Surah · Bookmark Toggle) */}
+          {/* Minimal Top Bar: Juz · Nama Surah (clickable!) · Bookmark Toggle */}
           <div className="mushaf-clean-topbar">
-            <span className="mushaf-clean-juz">Juz {pageMeta.juz}</span>
-            <span className="mushaf-clean-surah">
-              {pageMeta.surahName || `Halaman ${mushafPage}`}
-            </span>
+            <button
+              type="button"
+              className="mushaf-top-link"
+              onClick={() => {
+                setPickerTab('juz');
+                setPickerModalOpen(true);
+              }}
+            >
+              Juz {currentMushafJuz}
+            </button>
+            <button
+              type="button"
+              className="mushaf-top-surah-btn"
+              onClick={() => {
+                setPickerTab('surah');
+                setPickerModalOpen(true);
+              }}
+              title="Ketuk untuk memilih Surah"
+            >
+              {currentMushafSurah?.namaLatin || `Halaman ${mushafPage}`}
+            </button>
             <button
               type="button"
               className={`mushaf-clean-bm-btn ${isPageBookmarked ? 'active' : ''}`}
@@ -477,9 +474,169 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 }}
               />
             )}
+
+            {/* Frosted Glass Floating Action Overlay (like Reference Image #1!) */}
+            {mushafOverlayOpen && (
+              <div
+                className="mushaf-glass-backdrop"
+                onClick={() => {
+                  setMushafOverlayOpen(false);
+                  setPageJumpOpen(false);
+                }}
+              >
+                <div
+                  className="mushaf-glass-stack"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Card 1: Current Surah -> Opens Surah/Juz Picker Modal */}
+                  <button
+                    type="button"
+                    className="mushaf-glass-pill"
+                    onClick={() => {
+                      setMushafOverlayOpen(false);
+                      setPickerTab('surah');
+                      setPickerModalOpen(true);
+                    }}
+                  >
+                    <div className="mushaf-glass-text">
+                      <strong>{currentMushafSurah?.namaLatin || `Surah ${currentMushafSurahNum}`}</strong>
+                      <span>
+                        {currentMushafSurah
+                          ? `${currentMushafSurah.arti} · ${currentMushafSurah.jumlahAyat} Ayat · ${currentMushafSurah.tempatTurun}`
+                          : 'Ketuk untuk pilih Surah atau Juz'}
+                      </span>
+                    </div>
+                    <span className="surah-octagon-badge">{currentMushafSurahNum}</span>
+                  </button>
+
+                  {/* Card 2: Penanda (Bookmark) */}
+                  <button
+                    type="button"
+                    className="mushaf-glass-pill"
+                    onClick={() => {
+                      if (mushafBookmark && mushafBookmark !== mushafPage) {
+                        goToMushafPage(mushafBookmark);
+                      } else {
+                        toggleMushafBookmark(mushafPage);
+                        setMushafOverlayOpen(false);
+                      }
+                    }}
+                  >
+                    <div className="mushaf-glass-text">
+                      <strong>Penanda Halaman</strong>
+                      <span>
+                        {mushafBookmark
+                          ? mushafBookmark === mushafPage
+                            ? `Hal. ${mushafBookmark} ditandai (ketuk untuk hapus)`
+                            : `Lompat ke tanda di Hal. ${mushafBookmark}`
+                          : `Tandai Hal. ${mushafPage} sebagai terakhir dibaca`}
+                      </span>
+                    </div>
+                    {mushafBookmark ? (
+                      <BookmarkCheck size={20} style={{ color: 'var(--primary)' }} />
+                    ) : (
+                      <Bookmark size={20} />
+                    )}
+                  </button>
+
+                  {/* Card 3: Terjemahan / Mode Per Ayat */}
+                  <button
+                    type="button"
+                    className="mushaf-glass-pill"
+                    onClick={() => {
+                      switchReadMode('ayat');
+                      void openSurah(currentMushafSurahNum);
+                    }}
+                  >
+                    <div className="mushaf-glass-text">
+                      <strong>Terjemahan (Mode Per Ayat)</strong>
+                      <span>Buka {currentMushafSurah?.namaLatin || 'surah ini'} dengan arti Indonesia</span>
+                    </div>
+                    <Globe size={20} />
+                  </button>
+
+                  {/* Card 4: Loncat Halaman (1-604) */}
+                  {!pageJumpOpen ? (
+                    <button
+                      type="button"
+                      className="mushaf-glass-pill"
+                      onClick={() => setPageJumpOpen(true)}
+                    >
+                      <div className="mushaf-glass-text">
+                        <strong>Loncat Halaman (1–604)</strong>
+                        <span>Halaman saat ini: {mushafPage} · Juz {currentMushafJuz}</span>
+                      </div>
+                      <Hash size={20} />
+                    </button>
+                  ) : (
+                    <form
+                      className="mushaf-glass-pill"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const num = Number(pageJumpInput);
+                        if (num >= 1 && num <= 604) goToMushafPage(num);
+                      }}
+                    >
+                      <input
+                        type="number"
+                        min={1}
+                        max={604}
+                        className="form-input"
+                        style={{ flex: 1, padding: '7px 10px' }}
+                        placeholder="Nomor halaman (1–604)"
+                        value={pageJumpInput}
+                        onChange={(e) => setPageJumpInput(e.target.value)}
+                        autoFocus
+                      />
+                      <button type="submit" className="btn btn-primary btn-sm">
+                        Buka
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Quick Bottom Mini Row: Catat Tilawah · Bookmark Toggle · Search Surah */}
+                  <div className="mushaf-glass-mini-row">
+                    <button
+                      type="button"
+                      className="mushaf-glass-mini-btn"
+                      onClick={() => {
+                        onAddTilawahPage();
+                        setMushafOverlayOpen(false);
+                      }}
+                      title="Catat +1 halaman Tilawah hari ini"
+                    >
+                      <Plus size={18} />
+                      <span>+1 Hal</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`mushaf-glass-mini-btn ${isPageBookmarked ? 'active' : ''}`}
+                      onClick={() => toggleMushafBookmark(mushafPage)}
+                      title={isPageBookmarked ? 'Hapus tanda baca' : 'Tandai halaman ini'}
+                    >
+                      {isPageBookmarked ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
+                      <span>{isPageBookmarked ? 'Hapus' : 'Tandai'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="mushaf-glass-mini-btn"
+                      onClick={() => {
+                        setMushafOverlayOpen(false);
+                        setPickerTab('surah');
+                        setPickerModalOpen(true);
+                      }}
+                      title="Cari Surah"
+                    >
+                      <Search size={18} />
+                      <span>Cari</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Minimal Bottom Bar (Catat +1 Hal · Page Nav · Menu Button) */}
+          {/* Minimal Bottom Bar */}
           <div className="mushaf-clean-bottom">
             <button
               type="button"
@@ -498,7 +655,6 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 disabled={mushafPage >= 604}
                 onClick={() => goToMushafPage(mushafPage + 1)}
                 aria-label="Halaman berikutnya"
-                title="Halaman berikutnya"
               >
                 <ChevronLeft size={18} />
               </button>
@@ -509,7 +665,6 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 disabled={mushafPage <= 1}
                 onClick={() => goToMushafPage(mushafPage - 1)}
                 aria-label="Halaman sebelumnya"
-                title="Halaman sebelumnya"
               >
                 <ChevronRight size={18} />
               </button>
@@ -517,113 +672,139 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
             <button
               type="button"
-              className={`mushaf-circle-btn ${mushafMenuOpen ? 'active' : ''}`}
-              onClick={() => setMushafMenuOpen((v) => !v)}
-              aria-expanded={mushafMenuOpen}
-              aria-label="Buka pengaturan & navigasi Mushaf"
-              title="Navigasi Juz, Halaman & Mode Baca"
+              className={`mushaf-circle-btn ${mushafOverlayOpen ? 'active' : ''}`}
+              onClick={() => setMushafOverlayOpen((v) => !v)}
+              aria-expanded={mushafOverlayOpen}
+              aria-label="Buka menu Mushaf"
+              title="Menu Surah, Juz & Terjemahan"
             >
-              {mushafMenuOpen ? <X size={19} /> : <SlidersHorizontal size={18} />}
+              {mushafOverlayOpen ? <X size={19} /> : <List size={19} />}
             </button>
           </div>
         </article>
 
-        {/* Compact Mushaf Navigation Sheet (opened from bottom-right round button) */}
-        {mushafMenuOpen && (
-          <section className="card mushaf-drawer-card">
-            <div className="card-header-row" style={{ marginBottom: 12 }}>
-              <h2 className="card-title">Navigasi Mushaf & Mode Baca</h2>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={() => switchReadMode('ayat')}
-              >
-                <List size={14} />
-                Pindah ke Mode Per Ayat
-              </button>
-            </div>
-
-            <div className="mushaf-toolbar" style={{ borderTop: 'none', paddingTop: 0 }}>
-              <div className="mushaf-jump-group">
-                <select
-                  className="form-select mushaf-juz-select"
-                  aria-label="Loncat ke Juz"
-                  value={pageMeta.juz}
-                  onChange={(e) => {
-                    const juzNum = Number(e.target.value);
-                    const found = JUZ_LIST.find((j) => j.juz === juzNum);
-                    if (found) {
-                      goToMushafPage(found.mushafPage);
-                      setMushafMenuOpen(false);
-                    }
-                  }}
-                >
-                  {JUZ_LIST.map((j) => (
-                    <option key={j.juz} value={j.juz}>
-                      Juz {j.juz} — Hal. {j.mushafPage}
-                    </option>
-                  ))}
-                </select>
-
-                <form
-                  className="mushaf-page-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const num = Number(pageJumpInput);
-                    if (num >= 1 && num <= 604) {
-                      goToMushafPage(num);
-                      setMushafMenuOpen(false);
-                    }
-                  }}
-                >
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                    Hal (1–604):
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={604}
-                    className="mushaf-page-input"
-                    value={pageJumpInput}
-                    onChange={(e) => setPageJumpInput(e.target.value)}
-                  />
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    Buka
-                  </button>
-                </form>
-              </div>
-            </div>
-
-            {mushafBookmark !== null && (
-              <div className="mushaf-bm-strip">
+        {/* Full-Screen Surah & Juz Picker Sheet (matching Reference Image #2!) */}
+        {pickerModalOpen && (
+          <div
+            className="surah-sheet-backdrop"
+            onClick={() => setPickerModalOpen(false)}
+          >
+            <div
+              className="surah-sheet-modal"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-label="Pilih Surah atau Juz"
+            >
+              <div className="surah-sheet-top">
+                <div className="surah-sheet-handle" />
                 <button
                   type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => {
-                    goToMushafPage(mushafBookmark);
-                    setMushafMenuOpen(false);
-                  }}
+                  className="surah-sheet-close"
+                  onClick={() => setPickerModalOpen(false)}
+                  aria-label="Tutup daftar Surah"
                 >
-                  <BookmarkCheck size={14} />
-                  Ke Halaman Ditandai (Hal. {mushafBookmark})
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="surah-sheet-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={pickerTab === 'surah'}
+                  className={pickerTab === 'surah' ? 'active' : ''}
+                  onClick={() => setPickerTab('surah')}
+                >
+                  Surah
                 </button>
                 <button
                   type="button"
-                  className="btn btn-danger btn-sm"
-                  onClick={clearMushafBookmark}
+                  role="tab"
+                  aria-selected={pickerTab === 'juz'}
+                  className={pickerTab === 'juz' ? 'active' : ''}
+                  onClick={() => setPickerTab('juz')}
                 >
-                  <X size={14} />
-                  Hilangkan Tanda
+                  Juz
                 </button>
               </div>
-            )}
 
-            <p style={{ margin: '10px 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              Tips: Geser layar ke kanan untuk halaman berikutnya, geser ke kiri untuk halaman
-              sebelumnya, atau ketuk tombol <strong>+</strong> di kiri bawah untuk mencatat +1
-              halaman Tilawah hari ini.
-            </p>
-          </section>
+              {pickerTab === 'surah' && (
+                <div style={{ padding: '0 14px 10px' }}>
+                  <div className="quran-search-wrap">
+                    <Search size={15} className="quran-search-icon" />
+                    <input
+                      type="search"
+                      className="form-input quran-search-input"
+                      placeholder="Cari nama surah atau nomor (misal: Al-Mulk, 67)..."
+                      value={pickerSearch}
+                      onChange={(e) => setPickerSearch(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="surah-sheet-scroll">
+                {pickerTab === 'surah' ? (
+                  groupedSurahsByJuz.length === 0 ? (
+                    <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)' }}>
+                      {listLoading ? 'Memuat daftar 114 Surah...' : 'Surah tidak ditemukan.'}
+                    </div>
+                  ) : (
+                    groupedSurahsByJuz.map((grp) => (
+                      <div key={grp.juz}>
+                        <div className="surah-sheet-juz-header">Juz {grp.juz}</div>
+                        {grp.items.map((s) => {
+                          const startPage = SURAH_MUSHAF_PAGE[s.nomor] ?? 1;
+                          const isCurrent = s.nomor === currentMushafSurahNum;
+                          return (
+                            <button
+                              key={s.nomor}
+                              type="button"
+                              className={`surah-sheet-row ${isCurrent ? 'active' : ''}`}
+                              onClick={() => goToMushafPage(startPage)}
+                            >
+                              <span className="surah-octagon-badge">{s.nomor}</span>
+                              <div className="surah-sheet-row-info">
+                                <div className="surah-sheet-row-title">{s.namaLatin}</div>
+                                <div className="surah-sheet-row-sub">
+                                  <span>{s.arti}</span>
+                                  <span className="surah-ayat-chip">
+                                    <Sparkles size={11} /> {s.jumlahAyat}
+                                  </span>
+                                </div>
+                              </div>
+                              <span className="surah-sheet-page">Hal. {startPage}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))
+                  )
+                ) : (
+                  <div>
+                    {JUZ_LIST.map((j) => {
+                      const isCurrent = j.juz === currentMushafJuz;
+                      return (
+                        <button
+                          key={j.juz}
+                          type="button"
+                          className={`surah-sheet-row ${isCurrent ? 'active' : ''}`}
+                          onClick={() => goToMushafPage(j.mushafPage)}
+                        >
+                          <span className="surah-octagon-badge">{j.juz}</span>
+                          <div className="surah-sheet-row-info">
+                            <div className="surah-sheet-row-title">Juz {j.juz}</div>
+                            <div className="surah-sheet-row-sub">Mulai {j.label}</div>
+                          </div>
+                          <span className="surah-sheet-page">Hal. {j.mushafPage}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         )}
       </div>
     );
@@ -651,6 +832,17 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
             {activeSurah && (
               <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    goToMushafPage(SURAH_MUSHAF_PAGE[activeSurah.nomor] ?? 1);
+                    switchReadMode('mushaf');
+                  }}
+                >
+                  <FileText size={14} />
+                  Mushaf
+                </button>
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
@@ -890,22 +1082,22 @@ export const QuranView: React.FC<QuranViewProps> = ({
           </div>
         </div>
 
-        {/* Sub-switch: 30 Juz vs 114 Surah */}
+        {/* Sub-switch: Surah vs Juz */}
         <div className="dzikir-controls-bar">
           <div className="pill-toggle">
-            <button
-              type="button"
-              className={browseMode === 'juz' ? 'active' : ''}
-              onClick={() => setBrowseMode('juz')}
-            >
-              30 Juz
-            </button>
             <button
               type="button"
               className={browseMode === 'surah' ? 'active' : ''}
               onClick={() => setBrowseMode('surah')}
             >
               114 Surah
+            </button>
+            <button
+              type="button"
+              className={browseMode === 'juz' ? 'active' : ''}
+              onClick={() => setBrowseMode('juz')}
+            >
+              30 Juz
             </button>
           </div>
 
@@ -960,7 +1152,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
             <input
               type="search"
               className="form-input quran-search-input"
-              placeholder="Cari nama surah, arti, atau nomor (misal: Al-Kahfi, Yasin, 67)..."
+              placeholder="Cari nama surah, arti, atau nomor (misal: Al-Mulk, Al-Kahfi, 67)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -1013,7 +1205,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 className="surah-card"
                 onClick={() => void openSurah(s.nomor)}
               >
-                <span className="surah-num">{s.nomor}</span>
+                <span className="surah-octagon-badge">{s.nomor}</span>
                 <div className="surah-meta">
                   <div className="surah-latin">{s.namaLatin}</div>
                   <div className="surah-sub">

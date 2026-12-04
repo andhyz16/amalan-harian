@@ -3,6 +3,8 @@ import {
   BookHeart,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   RotateCcw,
   Search,
@@ -48,8 +50,11 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
   const [doaFilter, setDoaFilter] = useState<DoaGroup>('semua');
   const [doaQuery, setDoaQuery] = useState('');
   const [counts, setCounts] = useState<Record<string, number>>(loadTodayDzikirCounts);
-  const [showLatin, setShowLatin] = useState(true);
-  const [showTranslation, setShowTranslation] = useState(true);
+
+  // Default OFF so reading & scrolling stays compact; user can toggle globally or per card!
+  const [showLatin, setShowLatin] = useState(false);
+  const [showTranslation, setShowTranslation] = useState(false);
+  const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
   const [arabicScale, setArabicScale] = useState<number>(1);
 
   useEffect(() => {
@@ -59,6 +64,10 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
       // Ignore storage quota errors
     }
   }, [counts]);
+
+  const toggleCardDetail = (id: string) => {
+    setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const isDoaTab = activeMode === 'doa';
   const list = activeMode === 'pagi' ? DZIKIR_PAGI : DZIKIR_PETANG;
@@ -132,7 +141,7 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
             </h1>
             <p className="dzikir-time-hint">
               {isDoaTab
-                ? 'Kumpulan doa-doa shahih Nabi ﷺ untuk memohon kebaikan, keteguhan hati, dan aktivitas harian'
+                ? 'Kumpulan doa-doa shahih Nabi ﷺ untuk kebaikan hati dan aktivitas harian'
                 : meta.timeHint}
             </p>
           </div>
@@ -177,7 +186,7 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
           </div>
         </div>
 
-        {/* Progress Bar (for Pagi & Petang) OR Reference Links (for Doa Harian) */}
+        {/* Progress Bar (Pagi & Petang) OR Search & Category Filters (Doa Harian) */}
         {!isDoaTab ? (
           <div className="dzikir-progress-wrap">
             <div className="dzikir-progress-meta">
@@ -315,46 +324,67 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
 
       {/* Content Cards */}
       {isDoaTab ? (
-        <div className="section-stack" style={{ gap: 14 }}>
-          {filteredDoa.map((doa, idx) => (
-            <article key={doa.id} className="dzikir-card">
-              <div className="dzikir-card-head-v2">
-                <div className="dzikir-card-meta-row">
-                  <span className="dzikir-num">{idx + 1}</span>
-                  <span className="optional-tag">{DOA_GROUP_LABELS[doa.group]}</span>
+        <div className="section-stack" style={{ gap: 12 }}>
+          {filteredDoa.map((doa, idx) => {
+            const isCardExpanded = Boolean(expandedCards[doa.id]);
+            const displayLatin = showLatin || isCardExpanded;
+            const displayTrans = showTranslation || isCardExpanded;
+
+            return (
+              <article key={doa.id} className="dzikir-card">
+                <div className="dzikir-card-head-v2">
+                  <div className="dzikir-card-meta-row">
+                    <span className="dzikir-num">{idx + 1}</span>
+                    <span className="optional-tag">{DOA_GROUP_LABELS[doa.group]}</span>
+                  </div>
+                  <h2 className="dzikir-card-title">{doa.title}</h2>
+                  <span className="dzikir-ref">{doa.source}</span>
                 </div>
-                <h2 className="dzikir-card-title">{doa.title}</h2>
-                <span className="dzikir-ref">{doa.source}</span>
-              </div>
 
-              <div
-                className="dzikir-arabic arabic-text"
-                dir="rtl"
-                lang="ar"
-                style={{ fontSize: `calc(1.5rem * var(--arabic-scale, 1) * ${arabicScale})` }}
-              >
-                {doa.arabic}
-              </div>
-
-              {showLatin && <p className="dzikir-latin">{doa.latin}</p>}
-
-              {showTranslation && (
-                <div className="dzikir-translation-box" style={{ marginBottom: 0 }}>
-                  <p className="dzikir-translation">
-                    <strong>Artinya:</strong> {doa.meaning}
-                  </p>
+                <div
+                  className="dzikir-arabic arabic-text"
+                  dir="rtl"
+                  lang="ar"
+                  style={{ fontSize: `calc(1.5rem * var(--arabic-scale, 1) * ${arabicScale})` }}
+                >
+                  {doa.arabic}
                 </div>
-              )}
-            </article>
-          ))}
+
+                {(!showLatin || !showTranslation) && (
+                  <button
+                    type="button"
+                    className="card-detail-toggle"
+                    onClick={() => toggleCardDetail(doa.id)}
+                  >
+                    <span>{isCardExpanded ? 'Sembunyikan Latin & Arti' : 'Lihat Latin & Arti'}</span>
+                    {isCardExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  </button>
+                )}
+
+                {displayLatin && <p className="dzikir-latin">{doa.latin}</p>}
+
+                {displayTrans && (
+                  <div className="dzikir-translation-box" style={{ marginBottom: 0 }}>
+                    <p className="dzikir-translation">
+                      <strong>Artinya:</strong> {doa.meaning}
+                    </p>
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       ) : (
         <>
-          <div className="section-stack" style={{ gap: 16 }}>
+          <div className="section-stack" style={{ gap: 12 }}>
             {list.map((item, idx) => {
               const current = counts[item.id] ?? 0;
               const isDone = current >= item.count;
               const remaining = Math.max(0, item.count - current);
+              const pct = Math.min(100, Math.round((current / Math.max(1, item.count)) * 100));
+              const isCardExpanded = Boolean(expandedCards[item.id]);
+              const displayLatin = showLatin || isCardExpanded;
+              const displayTrans = showTranslation || isCardExpanded;
 
               return (
                 <article key={item.id} className={`dzikir-card ${isDone ? 'done' : ''}`}>
@@ -378,9 +408,24 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
                     {item.arabic}
                   </div>
 
-                  {showLatin && <p className="dzikir-latin">{item.latin}</p>}
+                  {(!showLatin || !showTranslation) && (
+                    <button
+                      type="button"
+                      className="card-detail-toggle"
+                      onClick={() => toggleCardDetail(item.id)}
+                    >
+                      <span>
+                        {isCardExpanded
+                          ? 'Sembunyikan Latin & Arti'
+                          : 'Lihat Latin, Arti & Keutamaan'}
+                      </span>
+                      {isCardExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                    </button>
+                  )}
 
-                  {showTranslation && (
+                  {displayLatin && <p className="dzikir-latin">{item.latin}</p>}
+
+                  {displayTrans && (
                     <div className="dzikir-translation-box">
                       <p className="dzikir-translation">
                         <strong>Artinya:</strong> {item.translation}
@@ -391,7 +436,8 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
                     </div>
                   )}
 
-                  <div className="dzikir-card-footer">
+                  {/* Clean Symmetrical Tap Counter */}
+                  <div className="dzikir-counter-stack">
                     <button
                       type="button"
                       className={`dzikir-tap-btn ${isDone ? 'done' : ''}`}
@@ -399,31 +445,38 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
                         isDone ? resetItem(item.id) : incrementItem(item.id, item.count, 1)
                       }
                     >
-                      {isDone ? (
-                        <>
-                          <Check size={16} />
-                          Selesai ({item.count}/{item.count}) · Ketuk untuk ulang
-                        </>
-                      ) : (
-                        <>
-                          Ketuk Hitung ({current}/{item.count}) — sisa {remaining}x
-                        </>
+                      {!isDone && current > 0 && (
+                        <span
+                          className="dzikir-tap-fill"
+                          style={{ width: `${pct}%` }}
+                          aria-hidden="true"
+                        />
                       )}
+                      <span className="dzikir-tap-label">
+                        {isDone ? (
+                          <>
+                            <Check size={16} />
+                            Selesai ({item.count}/{item.count}) · Ulang
+                          </>
+                        ) : (
+                          <>
+                            Ketuk Hitung · {current} / {item.count}
+                          </>
+                        )}
+                      </span>
                     </button>
 
                     {!isDone && item.count >= 10 && (
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        {item.count >= 33 && (
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={() =>
-                              incrementItem(item.id, item.count, item.count >= 100 ? 10 : 5)
-                            }
-                          >
-                            +{item.count >= 100 ? 10 : 5}
-                          </button>
-                        )}
+                      <div className="dzikir-quick-row">
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() =>
+                            incrementItem(item.id, item.count, item.count >= 100 ? 10 : 5)
+                          }
+                        >
+                          +{item.count >= 100 ? 10 : 5}
+                        </button>
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"

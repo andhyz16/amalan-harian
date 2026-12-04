@@ -1416,22 +1416,68 @@ textarea {
   flex-wrap: wrap;
 }
 
+.card-detail-toggle {
+  width: 100%;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  transition: all 0.15s ease;
+}
+
+.card-detail-toggle:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.dzikir-counter-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .dzikir-tap-btn {
-  flex: 1;
-  min-width: 200px;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
   border: 1px solid var(--primary-border);
   background: var(--primary-soft);
   color: var(--primary);
   padding: 11px 16px;
   border-radius: 12px;
-  font-size: 0.86rem;
+  font-size: 0.87rem;
   font-weight: 700;
   cursor: pointer;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  white-space: nowrap;
   transition: all 0.15s ease;
+}
+
+.dzikir-tap-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  pointer-events: none;
+  transition: width 0.2s ease;
+}
+
+.dzikir-tap-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .dzikir-tap-btn:hover {
@@ -1443,6 +1489,20 @@ textarea {
   background: var(--primary);
   color: #ffffff;
   border-color: var(--primary);
+}
+
+.dzikir-quick-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.dzikir-quick-row .btn {
+  width: 100%;
+  justify-content: center;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 /* Al-Qur'an 30 Juz & Bacaan Sholat */
@@ -1570,6 +1630,339 @@ textarea {
   font-size: 0.88rem;
   font-weight: 600;
   justify-self: start;
+}
+
+.mushaf-top-link {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  justify-self: start;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+
+.mushaf-top-link:hover,
+.mushaf-top-surah-btn:hover {
+  background: rgba(13, 138, 101, 0.1);
+  color: var(--primary);
+}
+
+.mushaf-top-surah-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.94rem;
+  font-weight: 700;
+  justify-self: center;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+/* Frosted Glass Floating Menu over Mushaf (like Reference Image #1) */
+.mushaf-glass-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(30, 26, 18, 0.24);
+  backdrop-filter: blur(3px);
+  border-radius: 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 12px;
+  z-index: 20;
+  animation: fadeSlide 0.16s ease;
+}
+
+.mushaf-glass-stack {
+  width: 100%;
+  max-width: 310px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mushaf-glass-pill {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(246, 245, 242, 0.88);
+  backdrop-filter: blur(18px);
+  color: #161f1c;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  text-align: left;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+[data-theme='dark'] .mushaf-glass-pill {
+  background: rgba(24, 38, 34, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+.mushaf-glass-pill:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+[data-theme='dark'] .mushaf-glass-pill:hover {
+  background: rgba(31, 49, 44, 0.96);
+}
+
+.mushaf-glass-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mushaf-glass-text strong {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.mushaf-glass-text span {
+  font-size: 0.74rem;
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mushaf-glass-mini-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.mushaf-glass-mini-btn {
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(246, 245, 242, 0.88);
+  backdrop-filter: blur(18px);
+  color: #161f1c;
+  border-radius: 14px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme='dark'] .mushaf-glass-mini-btn {
+  background: rgba(24, 38, 34, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+.mushaf-glass-mini-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+/* Emerald Octagonal Surah Badge (like Reference Image #1 & #2) */
+.surah-octagon-badge {
+  width: 34px;
+  height: 34px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+}
+
+/* Full-Screen Surah & Juz Picker Sheet (like Reference Image #2) */
+.surah-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 18, 15, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.surah-sheet-modal {
+  width: 100%;
+  max-width: 560px;
+  height: 86vh;
+  max-height: 760px;
+  background: var(--bg-elevated);
+  border-radius: 24px 24px 0 0;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.25);
+  animation: slideUpSheet 0.22s ease;
+}
+
+@keyframes slideUpSheet {
+  from {
+    transform: translateY(36px);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.surah-sheet-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 14px 8px;
+}
+
+.surah-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.surah-sheet-close {
+  position: absolute;
+  right: 14px;
+  top: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.surah-sheet-tabs {
+  margin: 4px 14px 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg-subtle);
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.surah-sheet-tabs button {
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.surah-sheet-tabs button.active {
+  background: var(--bg-elevated);
+  color: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.surah-sheet-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 24px;
+}
+
+.surah-sheet-juz-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 7px 16px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.surah-sheet-row {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+
+.surah-sheet-row:hover {
+  background: var(--bg-subtle);
+}
+
+.surah-sheet-row.active {
+  background: var(--primary-soft);
+}
+
+.surah-sheet-row-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.surah-sheet-row-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.surah-sheet-row.active .surah-sheet-row-title {
+  color: var(--primary);
+}
+
+.surah-sheet-row-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.surah-ayat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.surah-sheet-page {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .mushaf-clean-surah {

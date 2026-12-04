@@ -4,6 +4,8 @@ import {
   BookText,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   RotateCcw,
   Sparkles,
@@ -30,8 +32,10 @@ function loadAfterSholatCounts(): Record<string, number> {
 
 export const SholatView: React.FC<SholatViewProps> = ({ onOpenQuranFatihah }) => {
   const [subTab, setSubTab] = useState<'bacaan' | 'dzikir'>('bacaan');
-  const [showLatin, setShowLatin] = useState(true);
-  const [showMeaning, setShowMeaning] = useState(true);
+  // Optional by default to keep scrolling compact; toggle globally or per card!
+  const [showLatin, setShowLatin] = useState(false);
+  const [showMeaning, setShowMeaning] = useState(false);
+  const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
   const [arabicScale, setArabicScale] = useState(1);
   const [counts, setCounts] = useState<Record<string, number>>(loadAfterSholatCounts);
 
@@ -42,6 +46,10 @@ export const SholatView: React.FC<SholatViewProps> = ({ onOpenQuranFatihah }) =>
       // Ignore
     }
   }, [counts]);
+
+  const toggleCardDetail = (id: string) => {
+    setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const dzikirMeta = DZIKIR_META.sholat;
   const completedCount = DZIKIR_SHOLAT.filter((d) => (counts[d.id] ?? 0) >= d.count).length;
@@ -197,70 +205,88 @@ export const SholatView: React.FC<SholatViewProps> = ({ onOpenQuranFatihah }) =>
 
       {subTab === 'bacaan' ? (
         <>
-          <div className="section-stack" style={{ gap: 14 }}>
-            {BACAAN_SHOLAT_STEPS.map((step) => (
-              <article key={step.id} className="dzikir-card">
-                <div className="dzikir-card-head-v2" style={{ marginBottom: 12 }}>
-                  <div className="dzikir-card-meta-row">
-                    <span className="dzikir-num">{step.stepNumber}</span>
-                    <span className="dzikir-ref">Urutan ke-{step.stepNumber}</span>
-                  </div>
-                  <h2 className="dzikir-card-title">{step.title}</h2>
-                  <p className="dzikir-time-hint" style={{ marginTop: 3 }}>
-                    {step.summary}
-                  </p>
-                </div>
+          <div className="section-stack" style={{ gap: 12 }}>
+            {BACAAN_SHOLAT_STEPS.map((step) => {
+              const isCardExpanded = Boolean(expandedCards[step.id]);
+              const displayLatin = showLatin || isCardExpanded;
+              const displayMeaning = showMeaning || isCardExpanded;
 
-                {step.openFatihahLink && (
-                  <div style={{ marginBottom: 12 }}>
+              return (
+                <article key={step.id} className="dzikir-card">
+                  <div className="dzikir-card-head-v2" style={{ marginBottom: 12 }}>
+                    <div className="dzikir-card-meta-row">
+                      <span className="dzikir-num">{step.stepNumber}</span>
+                      <span className="dzikir-ref">Urutan ke-{step.stepNumber}</span>
+                    </div>
+                    <h2 className="dzikir-card-title">{step.title}</h2>
+                    <p className="dzikir-time-hint" style={{ marginTop: 3 }}>
+                      {step.summary}
+                    </p>
+                  </div>
+
+                  {step.openFatihahLink && (
+                    <div style={{ marginBottom: 12 }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={onOpenQuranFatihah}
+                      >
+                        <BookOpen size={14} />
+                        Buka Surah Al-Fatihah di Menu Al-Qur’an
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="section-stack" style={{ gap: 10 }}>
+                    {step.variants.map((variant, idx) => (
+                      <div key={idx} className="sholat-variant-box">
+                        {variant.label && (
+                          <div className="sholat-variant-label">{variant.label}</div>
+                        )}
+                        <div
+                          className="dzikir-arabic arabic-text"
+                          dir="rtl"
+                          lang="ar"
+                          style={{
+                            fontSize: `calc(1.48rem * var(--arabic-scale, 1) * ${arabicScale})`,
+                            marginBottom: displayLatin || displayMeaning ? 10 : 0,
+                          }}
+                        >
+                          {variant.arabic}
+                        </div>
+                        {displayLatin && (
+                          <p className="dzikir-latin" style={{ marginBottom: 6 }}>
+                            {variant.latin}
+                          </p>
+                        )}
+                        {displayMeaning && (
+                          <p className="dzikir-translation" style={{ margin: 0 }}>
+                            <strong>Artinya:</strong> {variant.meaning}
+                          </p>
+                        )}
+                        {displayMeaning && variant.note && (
+                          <p className="dzikir-faedah" style={{ marginTop: 6 }}>
+                            {variant.note}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {(!showLatin || !showMeaning) && (
                     <button
                       type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={onOpenQuranFatihah}
+                      className="card-detail-toggle"
+                      style={{ marginTop: 10, marginBottom: 0 }}
+                      onClick={() => toggleCardDetail(step.id)}
                     >
-                      <BookOpen size={14} />
-                      Buka Surah Al-Fatihah di Menu Al-Qur’an
+                      <span>{isCardExpanded ? 'Sembunyikan Latin & Arti' : 'Lihat Latin & Arti'}</span>
+                      {isCardExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                     </button>
-                  </div>
-                )}
-
-                <div className="section-stack" style={{ gap: 12 }}>
-                  {step.variants.map((variant, idx) => (
-                    <div key={idx} className="sholat-variant-box">
-                      {variant.label && (
-                        <div className="sholat-variant-label">{variant.label}</div>
-                      )}
-                      <div
-                        className="dzikir-arabic arabic-text"
-                        dir="rtl"
-                        lang="ar"
-                        style={{
-                          fontSize: `calc(1.48rem * var(--arabic-scale, 1) * ${arabicScale})`,
-                          marginBottom: 10,
-                        }}
-                      >
-                        {variant.arabic}
-                      </div>
-                      {showLatin && (
-                        <p className="dzikir-latin" style={{ marginBottom: 6 }}>
-                          {variant.latin}
-                        </p>
-                      )}
-                      {showMeaning && (
-                        <p className="dzikir-translation" style={{ margin: 0 }}>
-                          <strong>Artinya:</strong> {variant.meaning}
-                        </p>
-                      )}
-                      {variant.note && (
-                        <p className="dzikir-faedah" style={{ marginTop: 6 }}>
-                          {variant.note}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </article>
-            ))}
+                  )}
+                </article>
+              );
+            })}
           </div>
 
           <section
@@ -294,11 +320,15 @@ export const SholatView: React.FC<SholatViewProps> = ({ onOpenQuranFatihah }) =>
         </>
       ) : (
         <>
-          <div className="section-stack" style={{ gap: 15 }}>
+          <div className="section-stack" style={{ gap: 12 }}>
             {DZIKIR_SHOLAT.map((item, idx) => {
               const current = counts[item.id] ?? 0;
               const isDone = current >= item.count;
               const remaining = Math.max(0, item.count - current);
+              const pct = Math.min(100, Math.round((current / Math.max(1, item.count)) * 100));
+              const isCardExpanded = Boolean(expandedCards[item.id]);
+              const displayLatin = showLatin || isCardExpanded;
+              const displayMeaning = showMeaning || isCardExpanded;
 
               return (
                 <article key={item.id} className={`dzikir-card ${isDone ? 'done' : ''}`}>
@@ -324,9 +354,24 @@ export const SholatView: React.FC<SholatViewProps> = ({ onOpenQuranFatihah }) =>
                     {item.arabic}
                   </div>
 
-                  {showLatin && <p className="dzikir-latin">{item.latin}</p>}
+                  {(!showLatin || !showMeaning) && (
+                    <button
+                      type="button"
+                      className="card-detail-toggle"
+                      onClick={() => toggleCardDetail(item.id)}
+                    >
+                      <span>
+                        {isCardExpanded
+                          ? 'Sembunyikan Latin & Arti'
+                          : 'Lihat Latin, Arti & Keutamaan'}
+                      </span>
+                      {isCardExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                    </button>
+                  )}
 
-                  {showMeaning && (
+                  {displayLatin && <p className="dzikir-latin">{item.latin}</p>}
+
+                  {displayMeaning && (
                     <div className="dzikir-translation-box">
                       <p className="dzikir-translation">
                         <strong>Artinya:</strong> {item.translation}
@@ -337,7 +382,8 @@ export const SholatView: React.FC<SholatViewProps> = ({ onOpenQuranFatihah }) =>
                     </div>
                   )}
 
-                  <div className="dzikir-card-footer">
+                  {/* Clean Symmetrical Tap Counter */}
+                  <div className="dzikir-counter-stack">
                     <button
                       type="button"
                       className={`dzikir-tap-btn ${isDone ? 'done' : ''}`}
@@ -345,20 +391,29 @@ export const SholatView: React.FC<SholatViewProps> = ({ onOpenQuranFatihah }) =>
                         isDone ? resetItem(item.id) : incrementItem(item.id, item.count, 1)
                       }
                     >
-                      {isDone ? (
-                        <>
-                          <Check size={16} />
-                          Selesai ({item.count}/{item.count}) · Ketuk untuk ulang
-                        </>
-                      ) : (
-                        <>
-                          Ketuk Hitung ({current}/{item.count}) — sisa {remaining}x
-                        </>
+                      {!isDone && current > 0 && (
+                        <span
+                          className="dzikir-tap-fill"
+                          style={{ width: `${pct}%` }}
+                          aria-hidden="true"
+                        />
                       )}
+                      <span className="dzikir-tap-label">
+                        {isDone ? (
+                          <>
+                            <Check size={16} />
+                            Selesai ({item.count}/{item.count}) · Ulang
+                          </>
+                        ) : (
+                          <>
+                            Ketuk Hitung · {current} / {item.count}
+                          </>
+                        )}
+                      </span>
                     </button>
 
                     {!isDone && item.count >= 10 && (
-                      <div style={{ display: 'flex', gap: 6 }}>
+                      <div className="dzikir-quick-row">
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"
