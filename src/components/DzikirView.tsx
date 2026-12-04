@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   BookHeart,
   Check,
@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  RotateCcw,
   Search,
   Sun,
   Sunset,
@@ -19,7 +18,6 @@ import {
   DoaGroup,
 } from '../data/doaHarian';
 import { DZIKIR_META, DZIKIR_PAGI, DZIKIR_PETANG } from '../data/dzikir';
-import { getTodayKey } from '../utils/dates';
 
 export type DzikirTabMode = 'pagi' | 'petang' | 'doa';
 
@@ -27,17 +25,6 @@ interface DzikirViewProps {
   todayDzikirPagiDone: boolean;
   todayDzikirPetangDone: boolean;
   onMarkChecklistDone: (period: 'pagi' | 'petang', done: boolean) => void;
-}
-
-const PROGRESS_KEY_PREFIX = 'istiqamah_dzikir_progress_';
-
-function loadTodayDzikirCounts(): Record<string, number> {
-  try {
-    const raw = localStorage.getItem(PROGRESS_KEY_PREFIX + getTodayKey());
-    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
-  } catch {
-    return {};
-  }
 }
 
 export const DzikirView: React.FC<DzikirViewProps> = ({
@@ -49,21 +36,12 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
   const [activeMode, setActiveMode] = useState<DzikirTabMode>(autoTab);
   const [doaFilter, setDoaFilter] = useState<DoaGroup>('semua');
   const [doaQuery, setDoaQuery] = useState('');
-  const [counts, setCounts] = useState<Record<string, number>>(loadTodayDzikirCounts);
 
-  // Default OFF so reading & scrolling stays compact; user can toggle globally or per card!
+  // Optional by default so reading & scrolling stays clean and fast
   const [showLatin, setShowLatin] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
   const [arabicScale, setArabicScale] = useState<number>(1);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(PROGRESS_KEY_PREFIX + getTodayKey(), JSON.stringify(counts));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [counts]);
 
   const toggleCardDetail = (id: string) => {
     setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -73,14 +51,6 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
   const list = activeMode === 'pagi' ? DZIKIR_PAGI : DZIKIR_PETANG;
   const meta = activeMode === 'pagi' ? DZIKIR_META.pagi : DZIKIR_META.petang;
   const isChecklistDone = activeMode === 'pagi' ? todayDzikirPagiDone : todayDzikirPetangDone;
-
-  const completedCount = !isDoaTab
-    ? list.filter((d) => (counts[d.id] ?? 0) >= d.count).length
-    : 0;
-  const allCompleted = !isDoaTab && completedCount === list.length && list.length > 0;
-  const progressPercent = !isDoaTab
-    ? Math.round((completedCount / Math.max(1, list.length)) * 100)
-    : 0;
 
   const filteredDoa = DOA_HARIAN_LIST.filter((d) => {
     if (doaFilter !== 'semua' && d.group !== doaFilter) return false;
@@ -92,43 +62,6 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
       d.latin.toLowerCase().includes(q)
     );
   });
-
-  const incrementItem = (id: string, target: number, delta = 1) => {
-    if (activeMode !== 'pagi' && activeMode !== 'petang') return;
-    setCounts((prev) => {
-      const current = prev[id] ?? 0;
-      const next = Math.min(target, current + delta);
-      const updated = { ...prev, [id]: next };
-
-      const nowAllDone = list.every((item) => (updated[item.id] ?? 0) >= item.count);
-      if (nowAllDone && !isChecklistDone) {
-        onMarkChecklistDone(activeMode, true);
-      }
-      return updated;
-    });
-
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate(12);
-      } catch {
-        // Ignore vibrate failure
-      }
-    }
-  };
-
-  const resetItem = (id: string) => {
-    setCounts((prev) => ({ ...prev, [id]: 0 }));
-  };
-
-  const resetAllPeriod = () => {
-    setCounts((prev) => {
-      const next = { ...prev };
-      for (const item of list) {
-        next[item.id] = 0;
-      }
-      return next;
-    });
-  };
 
   return (
     <div className="section-stack">
@@ -186,30 +119,25 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
           </div>
         </div>
 
-        {/* Progress Bar (Pagi & Petang) OR Search & Category Filters (Doa Harian) */}
+        {/* Source / Filter Strip */}
         {!isDoaTab ? (
-          <div className="dzikir-progress-wrap">
-            <div className="dzikir-progress-meta">
-              <span>
-                Progres bacaan: <strong>{completedCount}/{list.length}</strong> ({progressPercent}%)
-              </span>
-              <span style={{ display: 'inline-flex', gap: 12, flexWrap: 'wrap' }}>
-                {meta.links.map((link) => (
-                  <a
-                    key={link.url}
-                    href={link.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="dzikir-source-link"
-                  >
-                    {link.label} <ExternalLink size={12} />
-                  </a>
-                ))}
-              </span>
-            </div>
-            <div className="dzikir-progress-track">
-              <div className="dzikir-progress-fill" style={{ width: `${progressPercent}%` }} />
-            </div>
+          <div className="dzikir-progress-meta">
+            <span>
+              Total <strong>{list.length} bacaan</strong> sesuai sunnah
+            </span>
+            <span style={{ display: 'inline-flex', gap: 12, flexWrap: 'wrap' }}>
+              {meta.links.map((link) => (
+                <a
+                  key={link.url}
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="dzikir-source-link"
+                >
+                  {link.label} <ExternalLink size={12} />
+                </a>
+              ))}
+            </span>
           </div>
         ) : (
           <div className="section-stack" style={{ gap: 10 }}>
@@ -299,25 +227,14 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
           </div>
 
           {!isDoaTab && (
-            <div className="dzikir-controls-group">
-              <button
-                type="button"
-                className={`btn btn-sm ${isChecklistDone ? 'btn-primary' : 'btn-outline'}`}
-                onClick={() => onMarkChecklistDone(activeMode, !isChecklistDone)}
-              >
-                <CheckCircle2 size={15} />
-                {isChecklistDone ? 'Tercatat di Checklist' : 'Tandai Selesai'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={resetAllPeriod}
-                title="Ulangi hitungan dari 0"
-              >
-                <RotateCcw size={14} />
-                Reset
-              </button>
-            </div>
+            <button
+              type="button"
+              className={`btn btn-sm ${isChecklistDone ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => onMarkChecklistDone(activeMode, !isChecklistDone)}
+            >
+              <CheckCircle2 size={15} />
+              {isChecklistDone ? 'Tercatat di Checklist' : 'Tandai Selesai di Checklist'}
+            </button>
           )}
         </div>
       </section>
@@ -354,6 +271,7 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
                   <button
                     type="button"
                     className="card-detail-toggle"
+                    style={{ marginBottom: displayLatin || displayTrans ? 10 : 0 }}
                     onClick={() => toggleCardDetail(doa.id)}
                   >
                     <span>{isCardExpanded ? 'Sembunyikan Latin & Arti' : 'Lihat Latin & Arti'}</span>
@@ -378,22 +296,16 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
         <>
           <div className="section-stack" style={{ gap: 12 }}>
             {list.map((item, idx) => {
-              const current = counts[item.id] ?? 0;
-              const isDone = current >= item.count;
-              const remaining = Math.max(0, item.count - current);
-              const pct = Math.min(100, Math.round((current / Math.max(1, item.count)) * 100));
               const isCardExpanded = Boolean(expandedCards[item.id]);
               const displayLatin = showLatin || isCardExpanded;
               const displayTrans = showTranslation || isCardExpanded;
 
               return (
-                <article key={item.id} className={`dzikir-card ${isDone ? 'done' : ''}`}>
+                <article key={item.id} className="dzikir-card">
                   <div className="dzikir-card-head-v2">
                     <div className="dzikir-card-meta-row">
                       <span className="dzikir-num">{idx + 1}</span>
-                      <span className={`dzikir-count-badge ${isDone ? 'done' : ''}`}>
-                        {isDone ? 'Selesai ✓' : item.countLabel}
-                      </span>
+                      <span className="dzikir-count-badge">{item.countLabel}</span>
                     </div>
                     <h2 className="dzikir-card-title">{item.title}</h2>
                     {item.source && <span className="dzikir-ref">{item.source}</span>}
@@ -412,6 +324,7 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
                     <button
                       type="button"
                       className="card-detail-toggle"
+                      style={{ marginBottom: displayLatin || displayTrans ? 10 : 0 }}
                       onClick={() => toggleCardDetail(item.id)}
                     >
                       <span>
@@ -426,7 +339,7 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
                   {displayLatin && <p className="dzikir-latin">{item.latin}</p>}
 
                   {displayTrans && (
-                    <div className="dzikir-translation-box">
+                    <div className="dzikir-translation-box" style={{ marginBottom: 0 }}>
                       <p className="dzikir-translation">
                         <strong>Artinya:</strong> {item.translation}
                       </p>
@@ -435,72 +348,36 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
                       </p>
                     </div>
                   )}
-
-                  {/* Clean Symmetrical Tap Counter */}
-                  <div className="dzikir-counter-stack">
-                    <button
-                      type="button"
-                      className={`dzikir-tap-btn ${isDone ? 'done' : ''}`}
-                      onClick={() =>
-                        isDone ? resetItem(item.id) : incrementItem(item.id, item.count, 1)
-                      }
-                    >
-                      {!isDone && current > 0 && (
-                        <span
-                          className="dzikir-tap-fill"
-                          style={{ width: `${pct}%` }}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="dzikir-tap-label">
-                        {isDone ? (
-                          <>
-                            <Check size={16} />
-                            Selesai ({item.count}/{item.count}) · Ulang
-                          </>
-                        ) : (
-                          <>
-                            Ketuk Hitung · {current} / {item.count}
-                          </>
-                        )}
-                      </span>
-                    </button>
-
-                    {!isDone && item.count >= 10 && (
-                      <div className="dzikir-quick-row">
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={() =>
-                            incrementItem(item.id, item.count, item.count >= 100 ? 10 : 5)
-                          }
-                        >
-                          +{item.count >= 100 ? 10 : 5}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={() => incrementItem(item.id, item.count, remaining)}
-                        >
-                          Tandai Selesai
-                        </button>
-                      </div>
-                    )}
-                  </div>
                 </article>
               );
             })}
           </div>
 
-          {allCompleted && (
-            <div className="status-banner success">
-              <CheckCircle2 size={20} style={{ color: 'var(--primary)', flexShrink: 0 }} />
-              <div>
-                <strong>Alhamdulillah!</strong> Seluruh bacaan {meta.title} telah selesai dibaca
-                dan otomatis dicatat pada checklist hari ini.
-              </div>
+          <section
+            className="card"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div>
+              <h3 className="card-title">Selesai Membaca {meta.title}?</h3>
+              <p className="card-subtitle">
+                Tandai di checklist hari ini untuk mencatat konsistensi ibadah Anda
+              </p>
             </div>
-          )}
+            <button
+              type="button"
+              className={`btn ${isChecklistDone ? 'btn-outline' : 'btn-primary'}`}
+              onClick={() => onMarkChecklistDone(activeMode, !isChecklistDone)}
+            >
+              <CheckCircle2 size={16} />
+              {isChecklistDone ? 'Sudah Tercatat ✓' : 'Tandai Selesai di Checklist'}
+            </button>
+          </section>
         </>
       )}
     </div>
