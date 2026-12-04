@@ -11,7 +11,7 @@ import {
   Sparkles,
   Type,
 } from 'lucide-react';
-import { BACAAN_SHOLAT_STEPS, SHOLAT_REFERENCE_URL } from '../data/bacaanSholat';
+import { BACAAN_SHOLAT_STEPS, SHOLAT_REFERENCES } from '../data/bacaanSholat';
 import { DZIKIR_META, DZIKIR_SHOLAT } from '../data/dzikir';
 import { getTodayKey } from '../utils/dates';
 
@@ -181,14 +181,9 @@ export const SholatView: React.FC<SholatViewProps> = ({ onOpenQuranFatihah }) =>
           </div>
 
           {subTab === 'bacaan' ? (
-            <a
-              href={SHOLAT_REFERENCE_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-outline btn-sm"
-            >
-              Sumber Muslim.or.id <ExternalLink size={13} />
-            </a>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              Semua variasi shahih ditampilkan
+            </span>
           ) : (
             <button
               type="button"
@@ -201,6 +196,26 @@ export const SholatView: React.FC<SholatViewProps> = ({ onOpenQuranFatihah }) =>
             </button>
           )}
         </div>
+
+        {subTab === 'bacaan' && (
+          <div className="sholat-refs-row">
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              Rujukan:
+            </span>
+            {SHOLAT_REFERENCES.map((ref) => (
+              <a
+                key={ref.url}
+                href={ref.url}
+                target="_blank"
+                rel="noreferrer"
+                className="dzikir-source-link"
+                style={{ fontSize: '0.75rem' }}
+              >
+                {ref.label} <ExternalLink size={11} />
+              </a>
+            ))}
+          </div>
+        )}
       </section>
 
       {subTab === 'bacaan' ? (
@@ -240,9 +255,12 @@ export const SholatView: React.FC<SholatViewProps> = ({ onOpenQuranFatihah }) =>
                   <div className="section-stack" style={{ gap: 10 }}>
                     {step.variants.map((variant, idx) => (
                       <div key={idx} className="sholat-variant-box">
-                        {variant.label && (
+                        <div className="sholat-variant-head">
                           <div className="sholat-variant-label">{variant.label}</div>
-                        )}
+                          {variant.source && (
+                            <span className="sholat-variant-source">{variant.source}</span>
+                          )}
+                        </div>
                         <div
                           className="dzikir-arabic arabic-text"
                           dir="rtl"

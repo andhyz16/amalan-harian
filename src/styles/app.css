@@ -2538,11 +2538,31 @@ textarea {
   padding: 13px 14px;
 }
 
+.sholat-variant-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
 .sholat-variant-label {
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--primary);
-  margin-bottom: 8px;
+}
+
+.sholat-variant-source {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.sholat-refs-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
 }
 
 /* KPI Grid */
