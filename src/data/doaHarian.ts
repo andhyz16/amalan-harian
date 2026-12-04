@@ -1,4 +1,4 @@
-export type DoaGroup = 'semua' | 'nabi' | 'aktivitas';
+export type DoaGroup = 'semua' | 'nabi' | 'rumah' | 'ibadah' | 'harian';
 
 export interface DoaHarianItem {
   id: string;
@@ -10,7 +10,19 @@ export interface DoaHarianItem {
   source: string;
 }
 
+export const DOA_GROUP_LABELS: Record<DoaGroup, string> = {
+  semua: 'Semua',
+  nabi: 'Doa Nabi & Hati',
+  rumah: 'Tidur & Rumah',
+  ibadah: 'Wudhu & Masjid',
+  harian: 'Makan, Safar & Harian',
+};
+
 export const DOA_HARIAN_LINKS = [
+  {
+    url: 'https://muslim.or.id/category/doa-dan-zikir',
+    label: 'Muslim.or.id (Doa & Dzikir)',
+  },
   {
     url: 'https://rumaysho.com/41788-doa-paling-lengkap-meminta-semua-kebaikan-dan-cinta-allah.html',
     label: 'Rumaysho #41788',
@@ -19,14 +31,12 @@ export const DOA_HARIAN_LINKS = [
     url: 'https://almanhaj.or.id/83989-doa-doa-nabi-shallallahu-alaihi-wa-sallam.html',
     label: 'Almanhaj #83989',
   },
-  {
-    url: 'https://muslim.or.id/category/doa-dan-zikir',
-    label: 'Muslim.or.id',
-  },
 ];
 
 export const DOA_HARIAN_LIST: DoaHarianItem[] = [
-  // Doa-doa Nabi Shallallahu 'Alaihi wa Sallam
+  // =====================
+  // 1. DOA NABI & HATI
+  // =====================
   {
     id: 'doa-cinta-allah',
     group: 'nabi',
@@ -93,11 +103,61 @@ export const DOA_HARIAN_LIST: DoaHarianItem[] = [
       'Ya Allah, jadikanlah Al-Qur’an sebagai penyejuk hatiku, cahaya di dadaku, pelipur kesedihanku, dan penghilang kegundahanku.',
     source: 'Potongan HR. Ahmad no. 3712 · Almanhaj #83989',
   },
+  {
+    id: 'doa-kemudahan',
+    group: 'nabi',
+    title: 'Doa Kemudahan Saat Menghadapi Urusan Sulit',
+    arabic:
+      'اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلًا، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلًا',
+    latin:
+      'Allaahumma laa sahla illaa maa ja’altahu sahlaa, wa anta taj’alul hazna idzaa syi’ta sahlaa.',
+    meaning:
+      'Ya Allah, tidak ada kemudahan kecuali yang Engkau jadikan mudah, dan Engkau menjadikan kesedihan atau kesulitan itu mudah apabila Engkau menghendaki.',
+    source: 'HR. Ibnu Hibban · Muslim.or.id',
+  },
+  {
+    id: 'doa-kesulitan-besar',
+    group: 'nabi',
+    title: 'Dzikir Saat Menghadapi Kesedihan & Kesulitan Berat',
+    arabic:
+      'لَا إِلَٰهَ إِلَّا اللَّهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلَٰهَ إِلَّا اللَّهُ رَبُّ الْعَرْشِ الْعَظِيمِ، لَا إِلَٰهَ إِلَّا اللَّهُ رَبُّ السَّمَاوَاتِ وَرَبُّ الْأَرْضِ وَرَبُّ الْعَرْشِ الْكَرِيمِ',
+    latin:
+      'Laa ilaaha illallaahul ‘azhiimul haliim, laa ilaaha illallaahu rabbul ‘arsyil ‘azhiim, laa ilaaha illallaahu rabbus-samaawaati wa rabbul ardhi wa rabbul ‘arsyil kariim.',
+    meaning:
+      'Tiada ilah selain Allah Yang Maha Agung lagi Maha Penyantun; tiada ilah selain Allah Pemilik Arsy yang agung; tiada ilah selain Allah Rabb langit, Rabb bumi, dan Rabb Arsy yang mulia.',
+    source: 'HR. Bukhari no. 6346 & Muslim no. 2730',
+  },
+  {
+    id: 'doa-hilang-nikmat',
+    group: 'nabi',
+    title: 'Berlindung dari Hilangnya Nikmat & Kesehatan',
+    arabic:
+      'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ زَوَالِ نِعْمَتِكَ، وَتَحَوُّلِ عَافِيَتِكَ، وَفُجَاءَةِ نِقْمَتِكَ، وَجَمِيعِ سَخَطِكَ',
+    latin:
+      'Allaahumma innii a’uudzu bika min zawaali ni’matik, wa tahawwuli ‘aafiyatik, wa fujaa-ati niqmatik, wa jamii’i sakhathik.',
+    meaning:
+      'Ya Allah, aku berlindung kepada-Mu dari hilangnya nikmat-Mu, berubahnya kesehatan yang Engkau berikan, datangnya azab-Mu secara tiba-tiba, dan segala bentuk kemurkaan-Mu.',
+    source: 'HR. Muslim no. 2739 · Muslim.or.id',
+  },
+  {
+    id: 'doa-keluarga-orangtua',
+    group: 'nabi',
+    title: 'Doa Kebaikan Keluarga & Ampunan Orang Tua',
+    arabic:
+      'رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا\n\nرَبِّ اغْفِرْ لِي وَلِوَالِدَيَّ وَارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا',
+    latin:
+      'Rabbanaa hab lanaa min azwaajinaa wa dzurriyyaatinaa qurrata a’yuniw waj’alnaa lil-muttaqiina imaamaa. Rabbighfir lii wa li-waalidayya warhamhumaa kamaa rabbayaanii shaghiiraa.',
+    meaning:
+      'Wahai Rabb kami, anugerahkanlah pasangan dan keturunan yang menjadi penyejuk mata, serta jadikan kami teladan bagi orang bertakwa. Wahai Rabbku, ampunilah aku dan kedua orang tuaku serta sayangilah mereka sebagaimana mereka mendidikku waktu kecil.',
+    source: 'QS. Al-Furqan: 74 & Al-Isra’: 24',
+  },
 
-  // Doa Aktivitas Sehari-hari
+  // =====================
+  // 2. TIDUR & RUMAH
+  // =====================
   {
     id: 'doa-sebelum-tidur',
-    group: 'aktivitas',
+    group: 'rumah',
     title: 'Doa Sebelum Tidur',
     arabic: 'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا',
     latin: 'Bismikallaahumma amuutu wa ahyaa.',
@@ -106,7 +166,7 @@ export const DOA_HARIAN_LIST: DoaHarianItem[] = [
   },
   {
     id: 'doa-bangun-tidur',
-    group: 'aktivitas',
+    group: 'rumah',
     title: 'Doa Bangun Tidur',
     arabic:
       'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ',
@@ -116,42 +176,128 @@ export const DOA_HARIAN_LIST: DoaHarianItem[] = [
     source: 'HR. Bukhari no. 6312 · Muslim.or.id',
   },
   {
+    id: 'doa-terbangun-malam',
+    group: 'rumah',
+    title: 'Dzikir Saat Terbangun di Malam Hari',
+    arabic:
+      'لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، الْحَمْدُ لِلَّهِ، وَسُبْحَانَ اللَّهِ، وَلَا إِلَٰهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ، اللَّهُمَّ اغْفِرْ لِي',
+    latin:
+      'Laa ilaaha illallaahu wahdahu laa syariika lah, lahul mulku wa lahul hamdu wa huwa ‘alaa kulli syai-in qadiir. Alhamdulillaah, wa subhaanallaah, wa laa ilaaha illallaah, wallaahu akbar, wa laa haula wa laa quwwata illaa billaah. Allaahummaghfir lii.',
+    meaning:
+      'Tiada ilah selain Allah semata, milik-Nya kerajaan dan pujian, Dia Mahakuasa atas segala sesuatu. Segala puji bagi Allah, Maha Suci Allah, tiada ilah selain Allah, Allah Maha Besar, tiada daya upaya kecuali dengan Allah. Ya Allah ampunilah aku. (Siapa membacanya lalu berdoa, doanya dikabulkan).',
+    source: 'HR. Bukhari no. 1154 · Muslim.or.id',
+  },
+  {
     id: 'doa-keluar-rumah',
-    group: 'aktivitas',
+    group: 'rumah',
     title: 'Doa Keluar Rumah',
     arabic:
       'بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ',
     latin: 'Bismillaahi tawakkaltu ‘alallaahi, laa haula wa laa quwwata illaa billaah.',
     meaning:
       'Dengan menyebut nama Allah, aku bertawakal kepada Allah; tiada daya dan upaya melainkan dengan pertolongan Allah.',
-    source: 'HR. Abu Daud no. 5095 & Tirmidzi',
+    source: 'HR. Abu Daud no. 5095 & Tirmidzi · Muslim.or.id',
+  },
+  {
+    id: 'doa-masuk-rumah',
+    group: 'rumah',
+    title: 'Dzikir Masuk Rumah & Mengucap Salam',
+    arabic: 'بِسْمِ اللَّهِ وَلَجْنَا، وَبِسْمِ اللَّهِ خَرَجْنَا، وَعَلَى رَبِّنَا تَوَكَّلْنَا',
+    latin: 'Bismillaahi walajnaa, wa bismillaahi kharajnaa, wa ‘alaa rabbinaa tawakkalnaa (lalu mengucap salam).',
+    meaning:
+      'Dengan nama Allah kami masuk, dengan nama Allah kami keluar, dan hanya kepada Rabb kami kami bertawakal — kemudian mengucap salam kepada penghuni rumah.',
+    source: 'HR. Muslim no. 2018 & Abu Daud · Muslim.or.id',
   },
   {
     id: 'doa-masuk-kamar-mandi',
-    group: 'aktivitas',
+    group: 'rumah',
     title: 'Doa Masuk & Keluar Kamar Mandi',
-    arabic:
-      'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْخُبُثِ وَالْخَبَائِثِ\n\nغُفْرَانَكَ',
+    arabic: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْخُبُثِ وَالْخَبَائِثِ\n\nغُفْرَانَكَ',
     latin: 'Masuk: Allaahumma innii a’uudzu bika minal khubutsi wal khabaa-its. · Keluar: Ghufraanak.',
     meaning:
       'Masuk: Ya Allah, aku berlindung kepada-Mu dari gangguan setan laki-laki dan perempuan. Keluar: Aku memohon ampunan-Mu.',
     source: 'HR. Bukhari, Muslim & Abu Daud',
   },
   {
-    id: 'doa-masuk-keluar-masjid',
-    group: 'aktivitas',
-    title: 'Doa Masuk & Keluar Masjid',
+    id: 'doa-berpakaian',
+    group: 'rumah',
+    title: 'Doa Mengenakan Pakaian',
     arabic:
-      'اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ\n\nاللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ',
+      'الْحَمْدُ لِلَّهِ الَّذِي كَسَانِي هَٰذَا الثَّوْبَ وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ',
+    latin:
+      'Alhamdulillaahilladzii kasaanii haadzats-tsauba wa razaqaniihi min ghairi haulin minnii wa laa quwwah.',
+    meaning:
+      'Segala puji bagi Allah yang memakaikan pakaian ini kepadaku dan mengaruniakannya tanpa daya dan kekuatanku.',
+    source: 'HR. Abu Daud no. 4023 & Tirmidzi · Muslim.or.id',
+  },
+
+  // =====================
+  // 3. WUDHU, ADZAN & MASJID
+  // =====================
+  {
+    id: 'doa-setelah-wudhu',
+    group: 'ibadah',
+    title: 'Doa Setelah Wudhu',
+    arabic:
+      'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ. اللَّهُمَّ اجْعَلْنِي مِنَ التَّوَّابِينَ وَاجْعَلْنِي مِنَ الْمُتَطَهِّرِينَ',
+    latin:
+      'Asyhadu allaa ilaaha illallaahu wahdahu laa syariika lah, wa asyhadu anna Muhammadan ‘abduhu wa rasuuluh. Allaahummaj’alnii minat-tawwaabiina waj’alnii minal mutathahhiriin.',
+    meaning:
+      'Aku bersaksi tiada ilah selain Allah semata, tiada sekutu bagi-Nya, dan Muhammad adalah hamba serta utusan-Nya. Ya Allah, jadikanlah aku termasuk orang-orang yang bertaubat dan menyucikan diri.',
+    source: 'HR. Muslim no. 234 & Tirmidzi · Muslim.or.id',
+  },
+  {
+    id: 'doa-menuju-masjid',
+    group: 'ibadah',
+    title: 'Doa Berjalan Menuju Masjid',
+    arabic:
+      'اللَّهُمَّ اجْعَلْ فِي قَلْبِي نُورًا، وَفِي لِسَانِي نُورًا، وَفِي سَمْعِي نُورًا، وَفِي بَصَرِي نُورًا',
+    latin:
+      'Allaahummaj’al fii qalbii nuuraa, wa fii lisaanii nuuraa, wa fii sam’ii nuuraa, wa fii basharii nuuraa.',
+    meaning:
+      'Ya Allah, jadikanlah cahaya dalam hatiku, cahaya pada lisanku, cahaya pada pendengaranku, dan cahaya pada penglihatanku.',
+    source: 'HR. Bukhari & Muslim no. 763 · Muslim.or.id',
+  },
+  {
+    id: 'doa-masuk-keluar-masjid',
+    group: 'ibadah',
+    title: 'Doa Masuk & Keluar Masjid',
+    arabic: 'اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ\n\nاللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ',
     latin:
       'Masuk: Allaahummaftah lii abwaaba rahmatik. · Keluar: Allaahumma innii as-aluka min fadhlik.',
     meaning:
       'Masuk: Ya Allah, bukakanlah bagiku pintu-pintu rahmat-Mu. Keluar: Ya Allah, sesungguhnya aku memohon sebagian dari karunia-Mu.',
-    source: 'HR. Muslim no. 713',
+    source: 'HR. Muslim no. 713 · Muslim.or.id',
   },
   {
+    id: 'doa-setelah-adzan',
+    group: 'ibadah',
+    title: 'Doa Setelah Mendengar Adzan',
+    arabic:
+      'اللَّهُمَّ رَبَّ هَٰذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ',
+    latin:
+      'Allaahumma rabba haadzihid-da’watit-taammah, wash-shalaatil qaa-imah, aati Muhammadanil wasiilata wal fadhiilah, wab’atshu maqaamam mahmuudanil-ladzii wa’adtah.',
+    meaning:
+      'Ya Allah, Rabb seruan yang sempurna dan sholat yang akan ditegakkan ini, berikanlah kepada Nabi Muhammad wasilah dan keutamaan, serta bangkitkanlah beliau pada kedudukan terpuji yang telah Engkau janjikan.',
+    source: 'HR. Bukhari no. 614 · Muslim.or.id',
+  },
+  {
+    id: 'doa-lailatul-qadar',
+    group: 'ibadah',
+    title: 'Doa Memohon Ampunan (Khususnya Malam-Malam Mulia)',
+    arabic: 'اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي',
+    latin: 'Allaahumma innaka ‘afuwwun tuhibbul ‘afwa fa’fu ‘annii.',
+    meaning:
+      'Ya Allah, sesungguhnya Engkau Maha Pemaaf lagi menyukai pemaafan, maka maafkanlah aku.',
+    source: 'HR. Tirmidzi no. 3513 & Ibnu Majah · Muslim.or.id',
+  },
+
+  // =====================
+  // 4. MAKAN, SAFAR & KEADAAN HARIAN
+  // =====================
+  {
     id: 'doa-makan',
-    group: 'aktivitas',
+    group: 'harian',
     title: 'Doa Sebelum & Sesudah Makan',
     arabic:
       'بِسْمِ اللَّهِ\n\nالْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَٰذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ',
@@ -162,8 +308,30 @@ export const DOA_HARIAN_LIST: DoaHarianItem[] = [
     source: 'HR. Tirmidzi no. 3458 & Abu Daud',
   },
   {
+    id: 'doa-berbuka-puasa',
+    group: 'harian',
+    title: 'Doa Berbuka Puasa (Sesuai Sunnah)',
+    arabic:
+      'ذَهَبَ الظَّمَأُ، وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ',
+    latin: 'Dzahabazh-zhama-u, wabtallatil ‘uruuqu, wa tsabatal ajru in syaa-Allaah.',
+    meaning:
+      'Telah hilang rasa dahaga, urat-urat telah basah, dan pahala telah tetap insyaAllah.',
+    source: 'HR. Abu Daud no. 2357 · Muslim.or.id',
+  },
+  {
+    id: 'doa-pemberi-makan',
+    group: 'harian',
+    title: 'Doa untuk Orang yang Menjamu Makanan',
+    arabic:
+      'اللَّهُمَّ بَارِكْ لَهُمْ فِيمَا رَزَقْتَهُمْ، وَاغْفِرْ لَهُمْ وَارْحَمْهُمْ',
+    latin: 'Allaahumma baarik lahum fiimaa razaqtahum, waghfir lahum warhamhum.',
+    meaning:
+      'Ya Allah, berkahilah rezeki yang telah Engkau karuniakan kepada mereka, ampunilah mereka, dan rahmatilah mereka.',
+    source: 'HR. Muslim no. 2042 · Muslim.or.id',
+  },
+  {
     id: 'doa-kendaraan',
-    group: 'aktivitas',
+    group: 'harian',
     title: 'Doa Naik Kendaraan / Safar',
     arabic:
       'سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ وَإِنَّا إِلَى رَبِّنَا لَمُنْقَلِبُونَ',
@@ -174,8 +342,64 @@ export const DOA_HARIAN_LIST: DoaHarianItem[] = [
     source: 'QS. Az-Zukhruf: 13–14 · HR. Muslim',
   },
   {
+    id: 'doa-masuk-pasar',
+    group: 'harian',
+    title: 'Dzikir Saat Masuk Pasar / Pusat Belanja',
+    arabic:
+      'لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، يُحْيِي وَيُمِيتُ، وَهُوَ حَيٌّ لَا يَمُوتُ، بِيَدِهِ الْخَيْرُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',
+    latin:
+      'Laa ilaaha illallaahu wahdahu laa syariika lah, lahul mulku wa lahul hamdu, yuhyii wa yumiitu, wa huwa hayyun laa yamuut, bi-yadihil khair, wa huwa ‘alaa kulli syai-in qadiir.',
+    meaning:
+      'Tiada ilah selain Allah semata, milik-Nya kerajaan dan pujian, Dia menghidupkan dan mematikan, Dia Maha Hidup dan tidak mati, di tangan-Nya segala kebaikan, dan Dia Mahakuasa atas segala sesuatu.',
+    source: 'HR. Tirmidzi no. 3428 · Muslim.or.id',
+  },
+  {
+    id: 'doa-turun-hujan',
+    group: 'harian',
+    title: 'Doa Ketika Turun Hujan & Setelah Hujan',
+    arabic: 'اللَّهُمَّ صَيِّبًا نَافِعًا\n\nمُطِرْنَا بِفَضْلِ اللَّهِ وَرَحْمَتِهِ',
+    latin: 'Saat hujan: Allaahumma shayyiban naafi’aa. · Setelah hujan: Muthirnaa bi-fadhlillaahi wa rahmatih.',
+    meaning:
+      'Saat hujan: Ya Allah, turunkanlah hujan yang membawa manfaat. Setelah hujan: Kita diberi hujan berkat karunia dan rahmat Allah.',
+    source: 'HR. Bukhari no. 1032 & 846 · Muslim.or.id',
+  },
+  {
+    id: 'doa-petir',
+    group: 'harian',
+    title: 'Dzikir Ketika Mendengar Petir',
+    arabic: 'سُبْحَانَ الَّذِي يُسَبِّحُ الرَّعْدُ بِحَمْدِهِ وَالْمَلَائِكَةُ مِنْ خِيفَتِهِ',
+    latin: 'Subhaanalladzii yusabbihur-ra’du bi-hamdihi wal malaa-ikatu min khiifatih.',
+    meaning:
+      'Maha Suci Allah yang petir bertasbih dengan memuji-Nya dan para malaikat pun bertasbih karena takut kepada-Nya.',
+    source: 'HR. Malik dalam Al-Muwaththa’ · Muslim.or.id',
+  },
+  {
+    id: 'doa-jenguk-sakit',
+    group: 'harian',
+    title: 'Doa Menjenguk Orang Sakit (Dibaca 7x)',
+    arabic:
+      'أَسْأَلُ اللَّهَ الْعَظِيمَ رَبَّ الْعَرْشِ الْعَظِيمِ أَنْ يَشْفِيَكَ\n\nلَا بَأْسَ طَهُورٌ إِنْ شَاءَ اللَّهُ',
+    latin:
+      'As-alullaahal ‘azhiima rabbal ‘arsyil ‘azhiimi an yasyfiyak (7x). · Laa ba’sa thahuurun in syaa-Allaah.',
+    meaning:
+      'Aku memohon kepada Allah Yang Maha Agung, Pemilik Arsy yang agung, agar menyembuhkanmu (7x). Tidak mengapa, semoga menjadi penggugur dosa insyaAllah.',
+    source: 'HR. Tirmidzi, Abu Daud & Bukhari · Muslim.or.id',
+  },
+  {
+    id: 'doa-musibah',
+    group: 'harian',
+    title: 'Doa Saat Tertimpa Musibah',
+    arabic:
+      'إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ، اللَّهُمَّ أْجُرْنِي فِي مُصِيبَتِي، وَأَخْلِفْ لِي خَيْرًا مِنْهَا',
+    latin:
+      'Innaa lillaahi wa innaa ilaihi raaji’uun. Allaahumma’jurnii fii mushiibatii, wa akhlif lii khairan minhaa.',
+    meaning:
+      'Sesungguhnya kami milik Allah dan hanya kepada-Nya kami kembali. Ya Allah, berilah aku pahala atas musibahku ini dan gantilah untukku dengan yang lebih baik darinya.',
+    source: 'HR. Muslim no. 918 · Muslim.or.id',
+  },
+  {
     id: 'doa-kaffaratul-majelis',
-    group: 'aktivitas',
+    group: 'harian',
     title: 'Doa Penutup Majelis (Kaffaratul Majelis)',
     arabic:
       'سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ، أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا أَنْتَ، أَسْتَغْفِرُكَ وَأَتُوبُ إِلَيْكَ',

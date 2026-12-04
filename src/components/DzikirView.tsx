@@ -5,11 +5,17 @@ import {
   CheckCircle2,
   ExternalLink,
   RotateCcw,
+  Search,
   Sun,
   Sunset,
   Type,
 } from 'lucide-react';
-import { DOA_HARIAN_LINKS, DOA_HARIAN_LIST, DoaGroup } from '../data/doaHarian';
+import {
+  DOA_GROUP_LABELS,
+  DOA_HARIAN_LINKS,
+  DOA_HARIAN_LIST,
+  DoaGroup,
+} from '../data/doaHarian';
 import { DZIKIR_META, DZIKIR_PAGI, DZIKIR_PETANG } from '../data/dzikir';
 import { getTodayKey } from '../utils/dates';
 
@@ -40,6 +46,7 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
   const autoTab: DzikirTabMode = new Date().getHours() >= 15 ? 'petang' : 'pagi';
   const [activeMode, setActiveMode] = useState<DzikirTabMode>(autoTab);
   const [doaFilter, setDoaFilter] = useState<DoaGroup>('semua');
+  const [doaQuery, setDoaQuery] = useState('');
   const [counts, setCounts] = useState<Record<string, number>>(loadTodayDzikirCounts);
   const [showLatin, setShowLatin] = useState(true);
   const [showTranslation, setShowTranslation] = useState(true);
@@ -66,10 +73,16 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
     ? Math.round((completedCount / Math.max(1, list.length)) * 100)
     : 0;
 
-  const filteredDoa =
-    doaFilter === 'semua'
-      ? DOA_HARIAN_LIST
-      : DOA_HARIAN_LIST.filter((d) => d.group === doaFilter);
+  const filteredDoa = DOA_HARIAN_LIST.filter((d) => {
+    if (doaFilter !== 'semua' && d.group !== doaFilter) return false;
+    const q = doaQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      d.title.toLowerCase().includes(q) ||
+      d.meaning.toLowerCase().includes(q) ||
+      d.latin.toLowerCase().includes(q)
+    );
+  });
 
   const incrementItem = (id: string, target: number, delta = 1) => {
     if (activeMode !== 'pagi' && activeMode !== 'petang') return;
@@ -190,38 +203,49 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="dzikir-progress-meta">
-            <div className="pill-toggle">
-              {(
-                [
-                  { id: 'semua', label: 'Semua Doa' },
-                  { id: 'nabi', label: 'Doa Nabi ﷺ' },
-                  { id: 'aktivitas', label: 'Aktivitas Harian' },
-                ] as { id: DoaGroup; label: string }[]
-              ).map((g) => (
+          <div className="section-stack" style={{ gap: 10 }}>
+            <div className="quran-search-wrap">
+              <Search size={16} className="quran-search-icon" />
+              <input
+                type="search"
+                className="form-input quran-search-input"
+                placeholder="Cari doa (misal: wudhu, hujan, sakit, tidur, adzan, utang)..."
+                value={doaQuery}
+                onChange={(e) => setDoaQuery(e.target.value)}
+              />
+            </div>
+
+            <div className="doa-filter-chips">
+              {(Object.keys(DOA_GROUP_LABELS) as DoaGroup[]).map((g) => (
                 <button
-                  key={g.id}
+                  key={g}
                   type="button"
-                  className={doaFilter === g.id ? 'active' : ''}
-                  onClick={() => setDoaFilter(g.id)}
+                  className={`doa-chip ${doaFilter === g ? 'active' : ''}`}
+                  onClick={() => setDoaFilter(g)}
                 >
-                  {g.label}
+                  {DOA_GROUP_LABELS[g]}
                 </button>
               ))}
             </div>
-            <span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap' }}>
-              {DOA_HARIAN_LINKS.map((link) => (
-                <a
-                  key={link.url}
-                  href={link.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="dzikir-source-link"
-                >
-                  {link.label} <ExternalLink size={12} />
-                </a>
-              ))}
-            </span>
+
+            <div className="dzikir-progress-meta">
+              <span>
+                Menampilkan <strong>{filteredDoa.length}</strong> dari {DOA_HARIAN_LIST.length} doa
+              </span>
+              <span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap' }}>
+                {DOA_HARIAN_LINKS.map((link) => (
+                  <a
+                    key={link.url}
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="dzikir-source-link"
+                  >
+                    {link.label} <ExternalLink size={12} />
+                  </a>
+                ))}
+              </span>
+            </div>
           </div>
         )}
 
@@ -297,9 +321,7 @@ export const DzikirView: React.FC<DzikirViewProps> = ({
               <div className="dzikir-card-head-v2">
                 <div className="dzikir-card-meta-row">
                   <span className="dzikir-num">{idx + 1}</span>
-                  <span className="optional-tag">
-                    {doa.group === 'nabi' ? 'Doa Nabi ﷺ' : 'Aktivitas Harian'}
-                  </span>
+                  <span className="optional-tag">{DOA_GROUP_LABELS[doa.group]}</span>
                 </div>
                 <h2 className="dzikir-card-title">{doa.title}</h2>
                 <span className="dzikir-ref">{doa.source}</span>

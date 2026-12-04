@@ -11,7 +11,9 @@ import {
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Type,
+  X,
 } from 'lucide-react';
 import { JUZ_LIST } from '../data/juzList';
 
@@ -41,18 +43,9 @@ interface BookmarkState {
   ayatNomor: number;
 }
 
-interface MushafLineItem {
-  lineNumber: number;
-  text: string;
-  surahStartsBefore?: { chapterId: number; showBismillah: boolean }[];
-}
-
-interface MushafPageData {
-  page: number;
+interface MushafPageMeta {
   juz: number;
-  surahIds: number[];
-  lines: MushafLineItem[]; // 15-line layout when available
-  fallbackParagraphs?: { surahId: number; surahName: string; showBismillah: boolean; text: string }[];
+  surahName: string;
 }
 
 interface QuranViewProps {
@@ -63,12 +56,25 @@ interface QuranViewProps {
 
 const SURAH_LIST_CACHE_KEY = 'istiqamah_quran_surah_list_v1';
 const BOOKMARK_KEY = 'istiqamah_quran_bookmark_v1';
-const MUSHAF_BOOKMARK_KEY = 'istiqamah_mushaf_page_v1';
+const MUSHAF_BOOKMARK_KEY = 'istiqamah_mushaf_bookmark_v2';
+const MUSHAF_LAST_PAGE_KEY = 'istiqamah_mushaf_last_page_v2';
 const QURAN_MODE_KEY = 'istiqamah_quran_mode_v1';
 
-const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-function toArabicNum(n: number): string {
-  return String(n).replace(/\d/g, (d) => ARABIC_DIGITS[Number(d)] ?? d);
+function pad3(n: number): string {
+  return String(n).padStart(3, '0');
+}
+
+function getMushafImageUrl(page: number): string {
+  return `https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master/${pad3(page)}.png`;
+}
+
+function getJuzForPage(page: number): number {
+  let juz = 1;
+  for (const j of JUZ_LIST) {
+    if (page >= j.mushafPage) juz = j.juz;
+    else break;
+  }
+  return juz;
 }
 
 function loadBookmark(): BookmarkState | null {
@@ -80,10 +86,23 @@ function loadBookmark(): BookmarkState | null {
   }
 }
 
-function loadMushafBookmark(): number {
+function loadMushafBookmark(): number | null {
   try {
-    const val = Number(localStorage.getItem(MUSHAF_BOOKMARK_KEY));
-    return val >= 1 && val <= 604 ? val : 1;
+    const raw = localStorage.getItem(MUSHAF_BOOKMARK_KEY);
+    if (!raw) return null;
+    const val = Number(raw);
+    return val >= 1 && val <= 604 ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadMushafLastPage(): number {
+  try {
+    const val = Number(localStorage.getItem(MUSHAF_LAST_PAGE_KEY));
+    if (val >= 1 && val <= 604) return val;
+    const bm = loadMushafBookmark();
+    return bm ?? 1;
   } catch {
     return 1;
   }
@@ -127,15 +146,20 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [bookmark, setBookmark] = useState<BookmarkState | null>(loadBookmark);
 
   // Mushaf 15-Line Page State (1..604)
-  const [mushafPage, setMushafPage] = useState<number>(loadMushafBookmark);
-  const [mushafBookmarkedPage, setMushafBookmarkedPage] = useState<number>(loadMushafBookmark);
-  const [mushafData, setMushafData] = useState<MushafPageData | null>(null);
-  const [mushafLoading, setMushafLoading] = useState(false);
-  const [mushafError, setMushafError] = useState<string | null>(null);
-  const [pageJumpInput, setPageJumpInput] = useState(String(loadMushafBookmark()));
+  const [mushafPage, setMushafPage] = useState<number>(loadMushafLastPage);
+  const [mushafBookmark, setMushafBookmark] = useState<number | null>(loadMushafBookmark);
+  const [mushafImgLoaded, setMushafImgLoaded] = useState(false);
+  const [mushafImgError, setMushafImgError] = useState(false);
+  const [mushafMenuOpen, setMushafMenuOpen] = useState(false);
+  const [pageJumpInput, setPageJumpInput] = useState(String(loadMushafLastPage()));
+  const [pageMeta, setPageMeta] = useState<MushafPageMeta>({
+    juz: getJuzForPage(loadMushafLastPage()),
+    surahName: '',
+  });
 
   const surahCacheRef = useRef<Map<number, SurahDetail>>(new Map());
-  const mushafCacheRef = useRef<Map<number, MushafPageData>>(new Map());
+  const pageMetaCacheRef = useRef<Map<number, MushafPageMeta>>(new Map());
+  const touchStartXRef = useRef<number | null>(null);
 
   const surahMap = useMemo(() => {
     const map = new Map<number, SurahSummary>();
@@ -145,6 +169,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
   const switchReadMode = (next: 'ayat' | 'mushaf') => {
     setReadMode(next);
+    setMushafMenuOpen(false);
     try {
       localStorage.setItem(QURAN_MODE_KEY, next);
     } catch {
@@ -179,169 +204,72 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   }, [surahs.length]);
 
-  const fetchMushafPage = async (pageNum: number) => {
+  const goToMushafPage = (pageNum: number) => {
     const clamped = Math.max(1, Math.min(604, pageNum));
+    if (clamped !== mushafPage) {
+      setMushafImgLoaded(false);
+      setMushafImgError(false);
+    }
     setMushafPage(clamped);
     setPageJumpInput(String(clamped));
-    setMushafError(null);
-
-    const cached = mushafCacheRef.current.get(clamped);
-    if (cached) {
-      setMushafData(cached);
-      return;
-    }
-
-    setMushafLoading(true);
     try {
-      // Primary: Quran.com v4 API provides exact King Fahd 15-line Madinah Mushaf line numbers
-      const res = await fetch(
-        `https://api.quran.com/api/v4/verses/by_page/${clamped}?words=true&word_fields=text_uthmani,line_number&fields=chapter_id,verse_key,juz_number&per_page=100`
-      );
-      if (!res.ok) throw new Error('Quran.com API error');
-      const json = (await res.json()) as {
-        verses?: {
-          verse_key: string;
-          juz_number: number;
-          words: {
-            text_uthmani: string;
-            line_number: number;
-            char_type_name: string;
-          }[];
-        }[];
-      };
-
-      if (!Array.isArray(json.verses) || json.verses.length === 0) {
-        throw new Error('Empty page');
-      }
-
-      const lineBuckets = new Map<number, string[]>();
-      const lineStarts = new Map<number, { chapterId: number; showBismillah: boolean }[]>();
-      const surahIdSet = new Set<number>();
-      let juz = json.verses[0].juz_number || 1;
-
-      for (const verse of json.verses) {
-        const [chStr, ayahStr] = verse.verse_key.split(':');
-        const chapterId = Number(chStr);
-        const ayahNum = Number(ayahStr);
-        surahIdSet.add(chapterId);
-        if (verse.juz_number) juz = verse.juz_number;
-
-        if (ayahNum === 1 && verse.words?.length > 0) {
-          const firstLine = verse.words[0].line_number;
-          const arr = lineStarts.get(firstLine) ?? [];
-          arr.push({
-            chapterId,
-            showBismillah: chapterId !== 1 && chapterId !== 9,
-          });
-          lineStarts.set(firstLine, arr);
-        }
-
-        for (const w of verse.words || []) {
-          const ln = w.line_number;
-          const bucket = lineBuckets.get(ln) ?? [];
-          if (w.char_type_name === 'end') {
-            bucket.push(`﴿${w.text_uthmani}﴾`);
-          } else {
-            bucket.push(w.text_uthmani);
-          }
-          lineBuckets.set(ln, bucket);
-        }
-      }
-
-      const sortedLineNums = Array.from(lineBuckets.keys()).sort((a, b) => a - b);
-      const lines: MushafLineItem[] = sortedLineNums.map((ln) => ({
-        lineNumber: ln,
-        text: (lineBuckets.get(ln) ?? []).join(' '),
-        surahStartsBefore: lineStarts.get(ln),
-      }));
-
-      const pageObj: MushafPageData = {
-        page: clamped,
-        juz,
-        surahIds: Array.from(surahIdSet),
-        lines,
-      };
-      mushafCacheRef.current.set(clamped, pageObj);
-      setMushafData(pageObj);
+      localStorage.setItem(MUSHAF_LAST_PAGE_KEY, String(clamped));
     } catch {
-      // Fallback: AlQuran.cloud Uthmani Madinah page endpoint
-      try {
-        const fbRes = await fetch(
-          `https://api.alquran.cloud/v1/page/${clamped}/quran-uthmani`
-        );
-        if (!fbRes.ok) throw new Error('Fallback error');
-        const fbJson = (await fbRes.json()) as {
-          data?: {
-            ayahs?: {
-              numberInSurah: number;
-              text: string;
-              juz: number;
-              surah: { number: number; name: string };
-            }[];
-          };
-        };
-        const ayahs = fbJson.data?.ayahs ?? [];
-        if (ayahs.length === 0) throw new Error('Empty fallback');
-
-        const grouped: {
-          surahId: number;
-          surahName: string;
-          showBismillah: boolean;
-          parts: string[];
-        }[] = [];
-        const surahIdSet = new Set<number>();
-
-        for (const a of ayahs) {
-          surahIdSet.add(a.surah.number);
-          const last = grouped[grouped.length - 1];
-          const cleanText =
-            a.numberInSurah === 1 && a.surah.number !== 1
-              ? a.text.replace(/^بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\s*/, '')
-              : a.text;
-
-          if (!last || last.surahId !== a.surah.number) {
-            grouped.push({
-              surahId: a.surah.number,
-              surahName: a.surah.name,
-              showBismillah: a.numberInSurah === 1 && a.surah.number !== 1 && a.surah.number !== 9,
-              parts: [`${cleanText} ﴿${toArabicNum(a.numberInSurah)}﴾`],
-            });
-          } else {
-            last.parts.push(`${cleanText} ﴿${toArabicNum(a.numberInSurah)}﴾`);
-          }
-        }
-
-        const pageObj: MushafPageData = {
-          page: clamped,
-          juz: ayahs[0].juz || 1,
-          surahIds: Array.from(surahIdSet),
-          lines: [],
-          fallbackParagraphs: grouped.map((g) => ({
-            surahId: g.surahId,
-            surahName: g.surahName,
-            showBismillah: g.showBismillah,
-            text: g.parts.join(' '),
-          })),
-        };
-        mushafCacheRef.current.set(clamped, pageObj);
-        setMushafData(pageObj);
-      } catch {
-        setMushafError(
-          'Gagal memuat halaman Mushaf. Pastikan perangkat terhubung ke internet lalu coba lagi.'
-        );
-      }
-    } finally {
-      setMushafLoading(false);
+      // Ignore
     }
   };
 
-  // Load Mushaf page whenever user switches into Mushaf mode
+  // Fetch Surah header metadata & preload adjacent pages smoothly
   useEffect(() => {
-    if (readMode === 'mushaf') {
-      void fetchMushafPage(mushafPage);
+    if (readMode !== 'mushaf') return;
+
+    // Preload next & previous page images silently
+    if (mushafPage < 604) {
+      const nextImg = new Image();
+      nextImg.src = getMushafImageUrl(mushafPage + 1);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readMode]);
+    if (mushafPage > 1) {
+      const prevImg = new Image();
+      prevImg.src = getMushafImageUrl(mushafPage - 1);
+    }
+
+    const cached = pageMetaCacheRef.current.get(mushafPage);
+    if (cached) {
+      setPageMeta(cached);
+      return;
+    }
+
+    setPageMeta({ juz: getJuzForPage(mushafPage), surahName: '' });
+
+    let cancelled = false;
+    fetch(`https://api.quran.com/api/v4/verses/by_page/${mushafPage}?per_page=1&fields=chapter_id,juz_number`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          json: {
+            verses?: { verse_key: string; juz_number: number }[];
+          } | null
+        ) => {
+          if (cancelled || !json?.verses?.[0]) return;
+          const v = json.verses[0];
+          const chId = Number(v.verse_key.split(':')[0]);
+          const surahName = surahMap.get(chId)?.namaLatin ?? '';
+          const meta: MushafPageMeta = {
+            juz: v.juz_number || getJuzForPage(mushafPage),
+            surahName,
+          };
+          pageMetaCacheRef.current.set(mushafPage, meta);
+          setPageMeta(meta);
+        }
+      )
+      .catch(() => {
+        // Ignore non-critical header metadata failure
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [readMode, mushafPage, surahMap]);
 
   const openSurah = async (surahNomor: number, scrollToAyat?: number) => {
     setSurahError(null);
@@ -393,7 +321,18 @@ export const QuranView: React.FC<QuranViewProps> = ({
     return () => window.clearTimeout(timer);
   }, [activeSurah, pendingScrollAyat]);
 
-  const saveBookmark = (surahNomor: number, surahNama: string, ayatNomor: number) => {
+  // Toggleable Per-Ayat Bookmark (ketuk lagi untuk menghilangkan)
+  const toggleAyatBookmark = (surahNomor: number, surahNama: string, ayatNomor: number) => {
+    const isSame = bookmark?.surahNomor === surahNomor && bookmark?.ayatNomor === ayatNomor;
+    if (isSame) {
+      setBookmark(null);
+      try {
+        localStorage.removeItem(BOOKMARK_KEY);
+      } catch {
+        // Ignore
+      }
+      return;
+    }
     const next: BookmarkState = { surahNomor, surahNama, ayatNomor };
     setBookmark(next);
     try {
@@ -403,10 +342,38 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   };
 
-  const saveMushafBookmark = (pageNum: number) => {
-    setMushafBookmarkedPage(pageNum);
+  const clearAyatBookmark = () => {
+    setBookmark(null);
+    try {
+      localStorage.removeItem(BOOKMARK_KEY);
+    } catch {
+      // Ignore
+    }
+  };
+
+  // Toggleable Mushaf Page Bookmark (ketuk lagi untuk menghilangkan)
+  const toggleMushafBookmark = (pageNum: number) => {
+    if (mushafBookmark === pageNum) {
+      setMushafBookmark(null);
+      try {
+        localStorage.removeItem(MUSHAF_BOOKMARK_KEY);
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+    setMushafBookmark(pageNum);
     try {
       localStorage.setItem(MUSHAF_BOOKMARK_KEY, String(pageNum));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const clearMushafBookmark = () => {
+    setMushafBookmark(null);
+    try {
+      localStorage.removeItem(MUSHAF_BOOKMARK_KEY);
     } catch {
       // Ignore
     }
@@ -424,272 +391,240 @@ export const QuranView: React.FC<QuranViewProps> = ({
   }, [surahs, searchQuery]);
 
   // ========================================================
-  // MODE 1: MUSHAF UTSMANI 15 BARIS (1 HALAMAN · 604 HALAMAN)
+  // MODE 1: MUSHAF UTSMANI 15 BARIS (TAMPILAN BERSIH & PENUH)
   // ========================================================
   if (readMode === 'mushaf') {
-    const pageSurahNames = (mushafData?.surahIds ?? [])
-      .map((id) => surahMap.get(id)?.namaLatin ?? `Surah ${id}`)
-      .join(' · ');
+    const isPageBookmarked = mushafBookmark === mushafPage;
 
     return (
-      <div className="section-stack">
-        <section className="dzikir-header-card">
-          <div className="dzikir-top-row">
-            <div>
-              <h1 className="dzikir-main-title">Mushaf Utsmani 15 Baris</h1>
-              <p className="dzikir-time-hint">
-                Tampilan 1 halaman penuh (Standar Madinah 604 halaman) · 20 halaman per Juz
-              </p>
-            </div>
-
-            <div className="dzikir-period-switch" role="tablist" aria-label="Mode baca Al-Qur'an">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={false}
-                className="dzikir-tab"
-                onClick={() => switchReadMode('ayat')}
-              >
-                <List size={15} />
-                Per Ayat
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={true}
-                className="dzikir-tab active"
-                onClick={() => switchReadMode('mushaf')}
-              >
-                <FileText size={15} />
-                Mushaf 15 Baris
-              </button>
-            </div>
-          </div>
-
-          {/* Mushaf Navigation Controls */}
-          <div className="mushaf-toolbar">
-            <div className="mushaf-jump-group">
-              <select
-                className="form-select mushaf-juz-select"
-                aria-label="Loncat ke Juz"
-                value={mushafData?.juz ?? 1}
-                onChange={(e) => {
-                  const juzNum = Number(e.target.value);
-                  const found = JUZ_LIST.find((j) => j.juz === juzNum);
-                  if (found) void fetchMushafPage(found.mushafPage);
-                }}
-              >
-                {JUZ_LIST.map((j) => (
-                  <option key={j.juz} value={j.juz}>
-                    Juz {j.juz} (Hal. {j.mushafPage})
-                  </option>
-                ))}
-              </select>
-
-              <form
-                className="mushaf-page-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const num = Number(pageJumpInput);
-                  if (num >= 1 && num <= 604) {
-                    void fetchMushafPage(num);
-                  }
-                }}
-              >
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                  Hal:
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={604}
-                  className="mushaf-page-input"
-                  value={pageJumpInput}
-                  onChange={(e) => setPageJumpInput(e.target.value)}
-                />
-                <button type="submit" className="btn btn-outline btn-sm">
-                  Buka
-                </button>
-              </form>
-            </div>
-
-            <div className="dzikir-controls-group">
-              <div className="font-size-stepper" aria-label="Ukuran huruf Mushaf">
-                <Type size={14} />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setArabicScale((s) => Math.max(0.75, Number((s - 0.08).toFixed(2))))
-                  }
-                >
-                  A-
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setArabicScale((s) => Math.min(1.4, Number((s + 0.08).toFixed(2))))
-                  }
-                >
-                  A+
-                </button>
-              </div>
-
-              <button
-                type="button"
-                className={`btn btn-sm ${
-                  mushafBookmarkedPage === mushafPage ? 'btn-primary' : 'btn-outline'
-                }`}
-                onClick={() => saveMushafBookmark(mushafPage)}
-              >
-                {mushafBookmarkedPage === mushafPage ? (
-                  <BookmarkCheck size={14} />
-                ) : (
-                  <Bookmark size={14} />
-                )}
-                {mushafBookmarkedPage === mushafPage ? 'Ditandai' : 'Tandai Hal.'}
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Mushaf 1-Page Sheet */}
-        {mushafLoading && (
-          <div className="card" style={{ textAlign: 'center', padding: 48 }}>
-            <RefreshCw size={22} className="spin" style={{ color: 'var(--primary)' }} />
-            <p style={{ marginTop: 10, color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-              Memuat Halaman {mushafPage} Mushaf Utsmani...
-            </p>
-          </div>
-        )}
-
-        {mushafError && !mushafLoading && (
-          <div className="card" style={{ textAlign: 'center' }}>
-            <p style={{ color: 'var(--danger)', marginBottom: 12 }}>{mushafError}</p>
+      <div className="mushaf-clean-shell">
+        <article
+          className="mushaf-clean-page"
+          onTouchStart={(e) => {
+            touchStartXRef.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (touchStartXRef.current === null) return;
+            const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+            const dx = endX - touchStartXRef.current;
+            touchStartXRef.current = null;
+            // RTL Mushaf swipe: swipe right -> next page, swipe left -> previous page
+            if (dx > 55 && mushafPage < 604) {
+              goToMushafPage(mushafPage + 1);
+            } else if (dx < -55 && mushafPage > 1) {
+              goToMushafPage(mushafPage - 1);
+            }
+          }}
+        >
+          {/* Minimal Top Bar (Juz · Surah · Bookmark Toggle) */}
+          <div className="mushaf-clean-topbar">
+            <span className="mushaf-clean-juz">Juz {pageMeta.juz}</span>
+            <span className="mushaf-clean-surah">
+              {pageMeta.surahName || `Halaman ${mushafPage}`}
+            </span>
             <button
               type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => void fetchMushafPage(mushafPage)}
+              className={`mushaf-clean-bm-btn ${isPageBookmarked ? 'active' : ''}`}
+              aria-label={
+                isPageBookmarked
+                  ? 'Hapus tanda baca halaman ini'
+                  : 'Tandai halaman ini sebagai terakhir dibaca'
+              }
+              title={isPageBookmarked ? 'Ketuk untuk hilangkan tanda baca' : 'Tandai halaman ini'}
+              onClick={() => toggleMushafBookmark(mushafPage)}
             >
-              Coba Muat Ulang
+              {isPageBookmarked ? (
+                <BookmarkCheck size={20} fill="currentColor" />
+              ) : (
+                <Bookmark size={20} />
+              )}
             </button>
           </div>
-        )}
 
-        {!mushafLoading && !mushafError && mushafData && (
-          <article className="mushaf-sheet">
-            <div className="mushaf-sheet-inner">
-              {/* Top Running Header */}
-              <div className="mushaf-running-header">
-                <span>Juz {mushafData.juz}</span>
-                <span>{pageSurahNames || `Halaman ${mushafData.page}`}</span>
+          {/* Authentic 15-Line Calligraphic Madinah Mushaf Page Image */}
+          <div className="mushaf-canvas-wrap">
+            {!mushafImgLoaded && !mushafImgError && (
+              <div className="mushaf-loading-overlay">
+                <RefreshCw size={22} className="spin" style={{ color: 'var(--primary)' }} />
+                <span>Memuat halaman {mushafPage}...</span>
               </div>
+            )}
 
-              {/* 15-Line Uthmani Body */}
-              {mushafData.lines.length > 0 ? (
-                <div
-                  className="mushaf-lines-body arabic-text"
-                  dir="rtl"
-                  lang="ar"
-                  style={{
-                    fontSize: `calc(1.38rem * var(--arabic-scale, 1) * ${arabicScale})`,
+            {mushafImgError ? (
+              <div className="mushaf-error-box">
+                <p>Halaman {mushafPage} gagal dimuat. Periksa koneksi internet Anda.</p>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    setMushafImgError(false);
+                    setMushafImgLoaded(false);
                   }}
                 >
-                  {mushafData.lines.map((line) => (
-                    <React.Fragment key={line.lineNumber}>
-                      {line.surahStartsBefore?.map((st) => {
-                        const info = surahMap.get(st.chapterId);
-                        return (
-                          <div key={`head-${st.chapterId}`} className="mushaf-surah-ornament">
-                            <div className="mushaf-surah-title-banner">
-                              <span>{info?.nama ?? `سورة ${st.chapterId}`}</span>
-                            </div>
-                            {st.showBismillah && (
-                              <div className="mushaf-bismillah-line">
-                                بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                      <div className="mushaf-line">{line.text}</div>
-                    </React.Fragment>
-                  ))}
-                </div>
-              ) : (
-                <div
-                  className="mushaf-fallback-body arabic-text"
-                  dir="rtl"
-                  lang="ar"
-                  style={{
-                    fontSize: `calc(1.38rem * var(--arabic-scale, 1) * ${arabicScale})`,
+                  Coba Muat Ulang
+                </button>
+              </div>
+            ) : (
+              <img
+                key={mushafPage}
+                src={getMushafImageUrl(mushafPage)}
+                alt={`Mushaf Al-Qur'an Halaman ${mushafPage}`}
+                className={`mushaf-page-img ${mushafImgLoaded ? 'loaded' : ''}`}
+                onLoad={() => setMushafImgLoaded(true)}
+                onError={() => {
+                  setMushafImgError(true);
+                  setMushafImgLoaded(true);
+                }}
+              />
+            )}
+          </div>
+
+          {/* Minimal Bottom Bar (Catat +1 Hal · Page Nav · Menu Button) */}
+          <div className="mushaf-clean-bottom">
+            <button
+              type="button"
+              className="mushaf-circle-btn primary"
+              onClick={onAddTilawahPage}
+              title="Catat +1 halaman ke checklist Tilawah hari ini"
+              aria-label="Catat +1 halaman Tilawah hari ini"
+            >
+              <Plus size={19} />
+            </button>
+
+            <div className="mushaf-page-stepper">
+              <button
+                type="button"
+                className="mushaf-arrow-btn"
+                disabled={mushafPage >= 604}
+                onClick={() => goToMushafPage(mushafPage + 1)}
+                aria-label="Halaman berikutnya"
+                title="Halaman berikutnya"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <span className="mushaf-clean-pagenum">{mushafPage}</span>
+              <button
+                type="button"
+                className="mushaf-arrow-btn"
+                disabled={mushafPage <= 1}
+                onClick={() => goToMushafPage(mushafPage - 1)}
+                aria-label="Halaman sebelumnya"
+                title="Halaman sebelumnya"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className={`mushaf-circle-btn ${mushafMenuOpen ? 'active' : ''}`}
+              onClick={() => setMushafMenuOpen((v) => !v)}
+              aria-expanded={mushafMenuOpen}
+              aria-label="Buka pengaturan & navigasi Mushaf"
+              title="Navigasi Juz, Halaman & Mode Baca"
+            >
+              {mushafMenuOpen ? <X size={19} /> : <SlidersHorizontal size={18} />}
+            </button>
+          </div>
+        </article>
+
+        {/* Compact Mushaf Navigation Sheet (opened from bottom-right round button) */}
+        {mushafMenuOpen && (
+          <section className="card mushaf-drawer-card">
+            <div className="card-header-row" style={{ marginBottom: 12 }}>
+              <h2 className="card-title">Navigasi Mushaf & Mode Baca</h2>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => switchReadMode('ayat')}
+              >
+                <List size={14} />
+                Pindah ke Mode Per Ayat
+              </button>
+            </div>
+
+            <div className="mushaf-toolbar" style={{ borderTop: 'none', paddingTop: 0 }}>
+              <div className="mushaf-jump-group">
+                <select
+                  className="form-select mushaf-juz-select"
+                  aria-label="Loncat ke Juz"
+                  value={pageMeta.juz}
+                  onChange={(e) => {
+                    const juzNum = Number(e.target.value);
+                    const found = JUZ_LIST.find((j) => j.juz === juzNum);
+                    if (found) {
+                      goToMushafPage(found.mushafPage);
+                      setMushafMenuOpen(false);
+                    }
                   }}
                 >
-                  {mushafData.fallbackParagraphs?.map((p) => (
-                    <div key={p.surahId}>
-                      <div className="mushaf-surah-title-banner">
-                        <span>{p.surahName}</span>
-                      </div>
-                      {p.showBismillah && (
-                        <div className="mushaf-bismillah-line">
-                          بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-                        </div>
-                      )}
-                      <p className="mushaf-continuous-text">{p.text}</p>
-                    </div>
+                  {JUZ_LIST.map((j) => (
+                    <option key={j.juz} value={j.juz}>
+                      Juz {j.juz} — Hal. {j.mushafPage}
+                    </option>
                   ))}
-                </div>
-              )}
+                </select>
 
-              {/* Bottom Page Number */}
-              <div className="mushaf-page-footer">
-                <span className="mushaf-page-num-pill">
-                  {toArabicNum(mushafData.page)} · Hal. {mushafData.page} / 604
-                </span>
+                <form
+                  className="mushaf-page-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const num = Number(pageJumpInput);
+                    if (num >= 1 && num <= 604) {
+                      goToMushafPage(num);
+                      setMushafMenuOpen(false);
+                    }
+                  }}
+                >
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    Hal (1–604):
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={604}
+                    className="mushaf-page-input"
+                    value={pageJumpInput}
+                    onChange={(e) => setPageJumpInput(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    Buka
+                  </button>
+                </form>
               </div>
             </div>
-          </article>
+
+            {mushafBookmark !== null && (
+              <div className="mushaf-bm-strip">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    goToMushafPage(mushafBookmark);
+                    setMushafMenuOpen(false);
+                  }}
+                >
+                  <BookmarkCheck size={14} />
+                  Ke Halaman Ditandai (Hal. {mushafBookmark})
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={clearMushafBookmark}
+                >
+                  <X size={14} />
+                  Hilangkan Tanda
+                </button>
+              </div>
+            )}
+
+            <p style={{ margin: '10px 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              Tips: Geser layar ke kanan untuk halaman berikutnya, geser ke kiri untuk halaman
+              sebelumnya, atau ketuk tombol <strong>+</strong> di kiri bawah untuk mencatat +1
+              halaman Tilawah hari ini.
+            </p>
+          </section>
         )}
-
-        {/* Bottom Mushaf Navigation & Tilawah Log */}
-        <div className="mushaf-bottom-nav">
-          <button
-            type="button"
-            className="btn btn-outline"
-            disabled={mushafPage >= 604 || mushafLoading}
-            onClick={() => {
-              void fetchMushafPage(mushafPage + 1);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          >
-            <ChevronLeft size={16} />
-            Hal. Berikutnya ({Math.min(604, mushafPage + 1)})
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              onAddTilawahPage();
-              saveMushafBookmark(mushafPage);
-            }}
-          >
-            <Plus size={16} />
-            Catat +1 Hal.
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-outline"
-            disabled={mushafPage <= 1 || mushafLoading}
-            onClick={() => {
-              void fetchMushafPage(mushafPage - 1);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          >
-            Hal. Sebelumnya ({Math.max(1, mushafPage - 1)})
-            <ChevronRight size={16} />
-          </button>
-        </div>
       </div>
     );
   }
@@ -850,12 +785,16 @@ export const QuranView: React.FC<QuranViewProps> = ({
                         type="button"
                         className={`quran-bookmark-btn ${isBookmarked ? 'active' : ''}`}
                         onClick={() =>
-                          saveBookmark(activeSurah.nomor, activeSurah.namaLatin, ayat.nomorAyat)
+                          toggleAyatBookmark(activeSurah.nomor, activeSurah.namaLatin, ayat.nomorAyat)
                         }
-                        title="Tandai terakhir dibaca"
+                        title={
+                          isBookmarked
+                            ? 'Ketuk untuk menghilangkan tanda baca'
+                            : 'Tandai terakhir dibaca'
+                        }
                       >
                         {isBookmarked ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
-                        <span>{isBookmarked ? 'Terakhir Dibaca' : 'Tandai'}</span>
+                        <span>{isBookmarked ? 'Ditandai · Hapus' : 'Tandai'}</span>
                       </button>
                     </div>
 
@@ -879,7 +818,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
               })}
             </div>
 
-            <div className="card" style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <div
+              className="card"
+              style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}
+            >
               <button
                 type="button"
                 className="btn btn-outline"
@@ -919,8 +861,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
           <div>
             <h1 className="dzikir-main-title">Al-Qur’an 30 Juz</h1>
             <p className="dzikir-time-hint">
-              Pilih tampilan baca <strong>Per Ayat</strong> (dengan terjemahan) atau{' '}
-              <strong>Mushaf Utsmani 15 Baris</strong> (1 halaman penuh)
+              Pilih mode <strong>Per Ayat</strong> (dengan terjemahan) atau{' '}
+              <strong>Mushaf 15 Baris</strong> (tampilan mushaf penuh 604 halaman)
             </p>
           </div>
 
@@ -971,34 +913,45 @@ export const QuranView: React.FC<QuranViewProps> = ({
             type="button"
             className="btn btn-outline btn-sm"
             onClick={() => {
-              setMushafPage(mushafBookmarkedPage);
+              if (mushafBookmark) goToMushafPage(mushafBookmark);
               switchReadMode('mushaf');
             }}
           >
             <FileText size={14} />
-            Lanjut Mushaf Hal. {mushafBookmarkedPage}
+            {mushafBookmark ? `Buka Mushaf Hal. ${mushafBookmark}` : 'Buka Mushaf 15 Baris'}
           </button>
         </div>
 
         {bookmark && (
-          <button
-            type="button"
-            className="quran-last-read-banner"
-            onClick={() => void openSurah(bookmark.surahNomor, bookmark.ayatNomor)}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <BookmarkCheck size={18} style={{ color: 'var(--primary)' }} />
-              <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                  Terakhir Dibaca (Per Ayat)
-                </div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text)' }}>
-                  QS. {bookmark.surahNama} · Ayat {bookmark.ayatNomor}
+          <div className="quran-last-read-row">
+            <button
+              type="button"
+              className="quran-last-read-banner"
+              onClick={() => void openSurah(bookmark.surahNomor, bookmark.ayatNomor)}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <BookmarkCheck size={18} style={{ color: 'var(--primary)' }} />
+                <div style={{ textAlign: 'left' }}>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    Terakhir Dibaca (Per Ayat)
+                  </div>
+                  <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text)' }}>
+                    QS. {bookmark.surahNama} · Ayat {bookmark.ayatNomor}
+                  </div>
                 </div>
               </div>
-            </div>
-            <ChevronRight size={18} style={{ color: 'var(--primary)' }} />
-          </button>
+              <ChevronRight size={18} style={{ color: 'var(--primary)' }} />
+            </button>
+            <button
+              type="button"
+              className="quran-clear-bm-btn"
+              onClick={clearAyatBookmark}
+              title="Hilangkan tanda terakhir dibaca"
+              aria-label="Hilangkan tanda terakhir dibaca"
+            >
+              <X size={16} />
+            </button>
+          </div>
         )}
 
         {browseMode === 'surah' && (
