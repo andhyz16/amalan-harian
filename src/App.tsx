@@ -10,7 +10,6 @@ import {
   Menu,
   Moon,
   SlidersHorizontal,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -21,7 +20,6 @@ import { QuranView } from './components/QuranView';
 import { SholatView } from './components/SholatView';
 import { StatsView } from './components/StatsView';
 import { DEFAULT_AMALAN_ITEMS } from './data/defaults';
-import { DzikirPeriod } from './data/dzikir';
 import {
   AmalanItem,
   AppData,
@@ -53,7 +51,7 @@ import {
 const DESKTOP_NAV_ITEMS: { id: TabId; label: string; icon: React.FC<{ size?: number }> }[] = [
   { id: 'today', label: 'Hari Ini', icon: ClipboardCheck },
   { id: 'quran', label: 'Al-Qur’an', icon: BookOpen },
-  { id: 'dzikir', label: 'Dzikir', icon: BookHeart },
+  { id: 'dzikir', label: 'Dzikir & Doa', icon: BookHeart },
   { id: 'sholat', label: 'Sholat', icon: BookText },
   { id: 'stats', label: 'Statistik', icon: BarChart3 },
   { id: 'manage', label: 'Pengaturan', icon: SlidersHorizontal },
@@ -62,7 +60,6 @@ const DESKTOP_NAV_ITEMS: { id: TabId; label: string; icon: React.FC<{ size?: num
 interface MobileMenuItem {
   key: string;
   tab: TabId;
-  dzikirMode?: DzikirPeriod;
   label: string;
   desc: string;
   icon: React.FC<{ size?: number }>;
@@ -80,44 +77,35 @@ const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     key: 'quran',
     tab: 'quran',
     label: 'Al-Qur’an 30 Juz',
-    desc: '30 Juz & 114 Surah lengkap',
+    desc: 'Mushaf 15 Baris & Per Ayat',
     icon: BookOpen,
   },
   {
-    key: 'dzikir-pp',
+    key: 'dzikir',
     tab: 'dzikir',
-    dzikirMode: new Date().getHours() >= 15 ? 'petang' : 'pagi',
-    label: 'Dzikir Pagi & Petang',
-    desc: 'Bacaan harian & penghitung',
+    label: 'Dzikir & Doa',
+    desc: 'Pagi, Petang & Doa Sehari-hari',
     icon: BookHeart,
-  },
-  {
-    key: 'dzikir-sholat',
-    tab: 'dzikir',
-    dzikirMode: 'sholat',
-    label: 'Dzikir Setelah Sholat',
-    desc: 'Bacaan ba’da sholat fardhu',
-    icon: Sparkles,
   },
   {
     key: 'sholat',
     tab: 'sholat',
-    label: 'Bacaan Sholat',
-    desc: 'Tuntunan sesuai sunnah Nabi ﷺ',
+    label: 'Panduan Sholat',
+    desc: 'Bacaan Sholat & Dzikir Ba’da Sholat',
     icon: BookText,
   },
   {
     key: 'stats',
     tab: 'stats',
     label: 'Statistik',
-    desc: 'Kalender bulanan & heatmap',
+    desc: 'Kalender Hijriah & heatmap',
     icon: BarChart3,
   },
   {
     key: 'manage',
     tab: 'manage',
     label: 'Pengaturan',
-    desc: 'Atur font, amalan opsional & backup',
+    desc: 'Kalender, font, amalan & backup',
     icon: SlidersHorizontal,
   },
 ];
@@ -130,7 +118,6 @@ const ARABIC_FONT_STACK: Record<ArabicFontId, string> = {
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('today');
-  const [dzikirInitialMode, setDzikirInitialMode] = useState<DzikirPeriod | undefined>(undefined);
   const [quranInitialSurah, setQuranInitialSurah] = useState<number | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(getTodayKey);
   const [data, setData] = useState<AppData>(loadAppData);
@@ -376,10 +363,7 @@ export const App: React.FC = () => {
   const todayDzikirPagiDone = todayEntries?.['dzikir-pagi'] === true;
   const todayDzikirPetangDone = todayEntries?.['dzikir-petang'] === true;
 
-  const selectTab = (id: TabId, dzikirMode?: DzikirPeriod) => {
-    if (dzikirMode) {
-      setDzikirInitialMode(dzikirMode);
-    }
+  const selectTab = (id: TabId) => {
     setActiveTab(id);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -458,20 +442,15 @@ export const App: React.FC = () => {
               aria-hidden="true"
             />
             <nav className="mobile-menu-sheet" aria-label="Menu utama ponsel">
-              {MOBILE_MENU_ITEMS.map(({ key, tab, dzikirMode, label, desc, icon: Icon }) => {
-                const isActive =
-                  activeTab === tab &&
-                  (tab !== 'dzikir' ||
-                    (dzikirMode === 'sholat'
-                      ? dzikirInitialMode === 'sholat'
-                      : dzikirInitialMode !== 'sholat'));
+              {MOBILE_MENU_ITEMS.map(({ key, tab, label, desc, icon: Icon }) => {
+                const isActive = activeTab === tab;
 
                 return (
                   <button
                     key={key}
                     type="button"
                     className={`mobile-sheet-item ${isActive ? 'active' : ''}`}
-                    onClick={() => selectTab(tab, dzikirMode)}
+                    onClick={() => selectTab(tab)}
                   >
                     <span className="mobile-sheet-icon">
                       <Icon size={18} />
@@ -513,7 +492,6 @@ export const App: React.FC = () => {
 
         {activeTab === 'dzikir' && (
           <DzikirView
-            initialPeriod={dzikirInitialMode}
             todayDzikirPagiDone={todayDzikirPagiDone}
             todayDzikirPetangDone={todayDzikirPetangDone}
             onMarkChecklistDone={handleMarkDzikirChecklist}
@@ -522,7 +500,6 @@ export const App: React.FC = () => {
 
         {activeTab === 'sholat' && (
           <SholatView
-            onOpenDzikirSholat={() => selectTab('dzikir', 'sholat')}
             onOpenQuranFatihah={() => {
               setQuranInitialSurah(1);
               selectTab('quran');
