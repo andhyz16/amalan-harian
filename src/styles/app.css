@@ -945,6 +945,156 @@ textarea {
   background: color-mix(in srgb, var(--danger-soft) 72%, transparent);
 }
 
+.amalan-row.expandable {
+  padding: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.amalan-row.expanded {
+  background: color-mix(in srgb, var(--bg-subtle) 65%, transparent);
+}
+
+.amalan-row.done.expanded {
+  background: color-mix(in srgb, var(--primary-soft) 68%, transparent);
+}
+
+.amalan-row.missed.expanded {
+  background: color-mix(in srgb, var(--danger-soft) 80%, transparent);
+}
+
+.amalan-row.locked {
+  opacity: 0.62;
+  background: color-mix(in srgb, var(--bg-subtle) 50%, transparent);
+}
+
+.amalan-row.locked:hover {
+  background: color-mix(in srgb, var(--bg-subtle) 50%, transparent);
+}
+
+.amalan-row-trigger {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 13px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.amalan-row-trigger:disabled {
+  cursor: not-allowed;
+}
+
+.locked-hint {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  transition: all 0.15s ease;
+}
+
+.status-chip.idle {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.status-chip.done {
+  background: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+  color: var(--primary);
+}
+
+.status-chip.warn {
+  background: var(--gold-soft);
+  border-color: var(--gold-border);
+  color: var(--gold);
+}
+
+.status-chip.missed {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+  color: var(--danger);
+}
+
+.status-chip.locked {
+  background: var(--bg-subtle);
+  border-style: dashed;
+  color: var(--text-muted);
+  font-size: 0.71rem;
+  font-weight: 600;
+}
+
+.amalan-action-drawer {
+  padding: 2px 20px 14px;
+  animation: fadeSlide 0.16s ease;
+}
+
+.amalan-action-drawer .prayer-selector.five-opt {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.amalan-action-drawer .prayer-opt {
+  text-align: center;
+  padding: 8px 4px;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.boolean-actions.drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.boolean-actions.drawer-actions .bool-pill.yes-btn,
+.boolean-actions.drawer-actions .bool-pill.missed-btn {
+  flex: 1;
+  min-width: 120px;
+  justify-content: center;
+  padding: 9px 12px;
+  font-size: 0.8rem;
+}
+
+.bool-pill.reset-btn {
+  padding: 9px 12px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.bool-pill.reset-btn:hover {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+.counter-controls.drawer-counter {
+  width: 100%;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .amalan-name.missed-text {
   color: var(--danger);
 }
@@ -3703,6 +3853,17 @@ textarea {
     align-items: stretch;
     gap: 10px;
   }
+  .amalan-row.expandable {
+    padding: 0;
+    gap: 0;
+  }
+  .amalan-row-trigger {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .amalan-action-drawer {
+    padding: 2px 14px 12px;
+  }
   .prayer-selector {
     width: 100%;
     display: grid;
@@ -3713,17 +3874,26 @@ textarea {
   }
   .prayer-opt {
     text-align: center;
-    padding: 7px 2px;
-    font-size: 0.69rem;
+    padding: 8px 2px;
+    font-size: 0.68rem;
   }
   .boolean-actions {
     width: 100%;
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
+  .boolean-actions.drawer-actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .boolean-actions.drawer-actions .bool-pill.yes-btn,
+  .boolean-actions.drawer-actions .bool-pill.missed-btn {
+    flex: 1 1 44%;
+    min-width: 0;
+  }
   .bool-pill {
     justify-content: center;
-    padding: 7px 8px;
+    padding: 8px 8px;
   }
   .counter-controls {
     justify-content: flex-end;

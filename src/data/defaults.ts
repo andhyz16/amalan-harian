@@ -197,16 +197,6 @@ export const DEFAULT_AMALAN_ITEMS: AmalanItem[] = [
     active: true,
   },
   {
-    id: 'tilawah-almulk',
-    name: 'Membaca Surah Al-Mulk',
-    subtitle: 'Sebelum tidur di malam hari',
-    category: 'tilawah',
-    type: 'boolean',
-    weight: 4,
-    schedule: 'daily',
-    active: true,
-  },
-  {
     id: 'tilawah-alkahfi',
     name: 'Membaca Surah Al-Kahfi',
     subtitle: 'Khusus hari Jumat — cahaya di antara dua Jumat',
@@ -214,7 +204,7 @@ export const DEFAULT_AMALAN_ITEMS: AmalanItem[] = [
     type: 'boolean',
     weight: 5,
     schedule: 'jumat',
-    active: true,
+    active: false,
   },
 
   // Dzikir & Doa
@@ -249,7 +239,7 @@ export const DEFAULT_AMALAN_ITEMS: AmalanItem[] = [
     unit: 'kali',
     step: 10,
     schedule: 'daily',
-    active: true,
+    active: false,
   },
 
   // Amal & Akhlak
@@ -271,7 +261,7 @@ export const DEFAULT_AMALAN_ITEMS: AmalanItem[] = [
     type: 'boolean',
     weight: 4,
     schedule: 'daily',
-    active: true,
+    active: false,
   },
   {
     id: 'amal-puasa-sunnah',
@@ -281,7 +271,7 @@ export const DEFAULT_AMALAN_ITEMS: AmalanItem[] = [
     type: 'boolean',
     weight: 6,
     schedule: 'senin_kamis',
-    active: true,
+    active: false,
   },
 ];
 

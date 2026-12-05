@@ -6,7 +6,7 @@ const DATA_STORAGE_KEY = 'istiqamah_app_data_v1';
 const THEME_STORAGE_KEY = 'istiqamah_theme_v3';
 const FONT_STORAGE_KEY = 'istiqamah_font_v1';
 
-const CURRENT_DATA_VERSION = 4;
+const CURRENT_DATA_VERSION = 5;
 
 export function createInitialAppData(): AppData {
   return {
@@ -19,23 +19,27 @@ export function createInitialAppData(): AppData {
 }
 
 function migrateAppData(data: AppData): AppData {
-  if ((data.version ?? 1) >= CURRENT_DATA_VERSION) {
+  const prevVersion = data.version ?? 1;
+  if (prevVersion >= CURRENT_DATA_VERSION) {
     return data;
   }
 
-  // v1 -> v2 -> v3 -> v4:
+  // v1 -> v2 -> v3 -> v4 -> v5:
   // - v2: Remove subtitles on default 5 daily prayers; replace generic 'sunnah-rawatib' with 5 explicit Rawatib Muakkad items (12 rakaat)
   // - v3: Order prayers & sunnah starting from Maghrib (Islamic day)
   // - v4: Separate Qiyamul Lail / Tahajud and Sholat Witir into distinct items
+  // - v5: Remove Al-Mulk and streamline default active items for new/migrated users
   const existingById = new Map(data.items.map((item) => [item.id, item]));
   const customItems = data.items.filter((item) => item.isCustom);
 
   const migratedDefaults = DEFAULT_AMALAN_ITEMS.map((defItem) => {
     const prev = existingById.get(defItem.id);
     if (!prev) return { ...defItem };
+    // On v5 migration, streamline non-core defaults to inactive (can be re-enabled anytime in Pengaturan)
+    const active = prevVersion < 5 && !defItem.active ? false : prev.active;
     return {
       ...defItem,
-      active: prev.active,
+      active,
       ...(defItem.type === 'counter' && prev.target ? { target: prev.target } : {}),
     };
   });

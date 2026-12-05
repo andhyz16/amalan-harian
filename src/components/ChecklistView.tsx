@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Check,
@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Flame,
   Heart,
+  Lock,
   Minus,
   Plus,
   Sparkles,
@@ -20,6 +21,7 @@ import {
   addDays,
   formatGregorianDate,
   formatHijriFullWithWeekday,
+  getPrayerTimeLockInfo,
   getTodayKey,
   isAfterMaghribNow,
   parseDateKey,
@@ -55,7 +57,19 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
   onUpdateEntry,
   onUpdateNote,
 }) => {
-  const todayKey = getTodayKey();
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    setExpandedItemId(null);
+  }, [selectedDate]);
+
+  const todayKey = getTodayKey(now);
   const isToday = selectedDate === todayKey;
   const isFutureBlocked = selectedDate >= todayKey;
   const [niatExpanded, setNiatExpanded] = useState<boolean>(() => {
@@ -96,7 +110,7 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
 
   const hijriFullLabel = formatHijriFullWithWeekday(selectedDate);
   const gregorianLabel = formatGregorianDate(selectedDate);
-  const isEveningCycle = isToday && isAfterMaghribNow();
+  const isEveningCycle = isToday && isAfterMaghribNow(now);
 
   const motivationText =
     summary.prayerMissed > 0
@@ -340,47 +354,119 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                 const missed = isEntryMissed(value);
                 const ratio = getEntryRatio(item, value);
                 const isDone = ratio >= 0.85;
+                const lockInfo = getPrayerTimeLockInfo(item, selectedDate, now);
+                const isLocked = lockInfo.locked;
+                const isExpanded = !isLocked && expandedItemId === item.id;
+
+                const toggleExpand = () => {
+                  if (isLocked) return;
+                  setExpandedItemId((curr) => (curr === item.id ? null : item.id));
+                };
 
                 if (item.type === 'prayer') {
                   const quality = (typeof value === 'string' ? value : 'none') as PrayerQuality;
+                  const statusLabel =
+                    quality === 'jamaah'
+                      ? 'Jamaah'
+                      : quality === 'ontime'
+                      ? 'Tepat'
+                      : quality === 'late'
+                      ? 'Telat'
+                      : quality === 'missed'
+                      ? `Tidak (${PRAYER_MISSED_PENALTY})`
+                      : 'Pilih';
+                  const statusTone =
+                    quality === 'jamaah' || quality === 'ontime'
+                      ? 'done'
+                      : quality === 'late'
+                      ? 'warn'
+                      : quality === 'missed'
+                      ? 'missed'
+                      : 'idle';
+
                   return (
                     <div
                       key={item.id}
-                      className={`amalan-row ${
-                        quality === 'missed'
+                      className={`amalan-row expandable ${
+                        isLocked
+                          ? 'locked'
+                          : quality === 'missed'
                           ? 'missed'
                           : quality === 'jamaah' || quality === 'ontime'
                           ? 'done'
                           : ''
-                      }`}
+                      } ${isExpanded ? 'expanded' : ''}`}
                     >
-                      <div className="amalan-info">
-                        <div>
-                          <div
-                            className={`amalan-name ${
-                              quality === 'missed' ? 'missed-text' : isDone ? 'done-text' : ''
-                            }`}
-                          >
-                            {item.name}
-                            {quality === 'missed' && (
-                              <span className="missed-pts-badge">{PRAYER_MISSED_PENALTY} poin</span>
+                      <button
+                        type="button"
+                        className="amalan-row-trigger"
+                        disabled={isLocked}
+                        aria-expanded={isExpanded}
+                        onClick={toggleExpand}
+                      >
+                        <div className="amalan-info">
+                          <div>
+                            <div
+                              className={`amalan-name ${
+                                !isLocked && quality === 'missed'
+                                  ? 'missed-text'
+                                  : !isLocked && isDone
+                                  ? 'done-text'
+                                  : ''
+                              }`}
+                            >
+                              {item.name}
+                            </div>
+                            {isLocked ? (
+                              <div className="amalan-sub locked-hint">
+                                Belum masuk waktu ({lockInfo.unlockLabel})
+                              </div>
+                            ) : (
+                              item.subtitle && <div className="amalan-sub">{item.subtitle}</div>
                             )}
                           </div>
-                          {item.subtitle && <div className="amalan-sub">{item.subtitle}</div>}
                         </div>
-                      </div>
-                      <div className="prayer-selector five-opt" role="group" aria-label={item.name}>
-                        {PRAYER_OPTIONS.map((opt) => (
-                          <button
-                            key={opt}
-                            type="button"
-                            className={`prayer-opt ${quality === opt ? `active-${opt}` : ''}`}
-                            onClick={() => onUpdateEntry(selectedDate, item.id, opt)}
+
+                        {isLocked ? (
+                          <span className="status-chip locked">
+                            <Lock size={12} />
+                            <span>Belum waktunya</span>
+                          </span>
+                        ) : (
+                          <span className={`status-chip ${statusTone}`}>
+                            {(quality === 'jamaah' || quality === 'ontime') && <Check size={13} />}
+                            {quality === 'missed' && <X size={13} />}
+                            <span>{statusLabel}</span>
+                            {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                          </span>
+                        )}
+                      </button>
+
+                      {isExpanded && (
+                        <div className="amalan-action-drawer">
+                          <div
+                            className="prayer-selector five-opt"
+                            role="group"
+                            aria-label={item.name}
                           >
-                            {PRAYER_QUALITY_META[opt].shortLabel}
-                          </button>
-                        ))}
-                      </div>
+                            {PRAYER_OPTIONS.map((opt) => (
+                              <button
+                                key={opt}
+                                type="button"
+                                className={`prayer-opt ${quality === opt ? `active-${opt}` : ''}`}
+                                onClick={() => {
+                                  onUpdateEntry(selectedDate, item.id, opt);
+                                  setExpandedItemId(null);
+                                }}
+                              >
+                                {opt === 'missed'
+                                  ? `Tidak (${PRAYER_MISSED_PENALTY})`
+                                  : PRAYER_QUALITY_META[opt].shortLabel}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 }
@@ -390,169 +476,230 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                   const target = item.target ?? 1;
                   const step = item.step ?? 1;
                   const percent = missed ? 0 : Math.min(100, Math.round((currentVal / target) * 100));
+                  const statusTone = missed ? 'missed' : isDone ? 'done' : currentVal > 0 ? 'warn' : 'idle';
+                  const statusLabel = missed
+                    ? item.isOptional
+                      ? 'Tidak'
+                      : `Tidak (-${item.weight})`
+                    : `${currentVal}/${target} ${item.unit ?? ''}`.trim();
 
                   return (
                     <div
                       key={item.id}
-                      className={`amalan-row ${missed ? 'missed' : isDone ? 'done' : ''}`}
+                      className={`amalan-row expandable ${
+                        missed ? 'missed' : isDone ? 'done' : ''
+                      } ${isExpanded ? 'expanded' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="amalan-row-trigger"
+                        aria-expanded={isExpanded}
+                        onClick={toggleExpand}
+                      >
+                        <div className="amalan-info">
+                          <div style={{ flex: 1 }}>
+                            <div
+                              className={`amalan-name ${
+                                missed ? 'missed-text' : isDone ? 'done-text' : ''
+                              }`}
+                            >
+                              {item.name}
+                              {item.schedule !== 'daily' && (
+                                <span className="schedule-tag">
+                                  {item.schedule === 'jumat' ? 'Jumat' : 'Senin/Kamis'}
+                                </span>
+                              )}
+                            </div>
+                            {item.subtitle && <div className="amalan-sub">{item.subtitle}</div>}
+                            {!missed && (
+                              <div className="mini-progress">
+                                <div
+                                  className="mini-progress-fill"
+                                  style={{ width: `${percent}%` }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <span className={`status-chip ${statusTone}`}>
+                          {isDone && !missed && <Check size={13} />}
+                          {missed && <X size={13} />}
+                          <span>{statusLabel}</span>
+                          {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                        </span>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="amalan-action-drawer">
+                          <div className="counter-controls drawer-counter">
+                            <button
+                              type="button"
+                              className="counter-btn"
+                              aria-label={`Kurangi ${item.name}`}
+                              onClick={() =>
+                                onUpdateEntry(selectedDate, item.id, Math.max(0, currentVal - step))
+                              }
+                            >
+                              <Minus size={14} />
+                            </button>
+                            <div className="counter-readout">
+                              {currentVal}/{target}{' '}
+                              <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>
+                                {item.unit}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="counter-btn"
+                              aria-label={`Tambah ${item.name}`}
+                              onClick={() => onUpdateEntry(selectedDate, item.id, currentVal + step)}
+                            >
+                              <Plus size={14} />
+                            </button>
+                            {!missed && currentVal < target && (
+                              <button
+                                type="button"
+                                className="counter-target-btn"
+                                onClick={() => {
+                                  onUpdateEntry(selectedDate, item.id, target);
+                                  setExpandedItemId(null);
+                                }}
+                              >
+                                Target
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className={`bool-pill missed-btn ${missed ? 'active' : ''}`}
+                              onClick={() => {
+                                onUpdateEntry(selectedDate, item.id, missed ? 0 : 'missed');
+                                setExpandedItemId(null);
+                              }}
+                              title={`Tandai tidak melaksanakan (${item.isOptional ? '0' : `-${item.weight}`} poin)`}
+                            >
+                              <X size={13} />
+                              {item.isOptional ? 'Tidak' : `Tidak (-${item.weight})`}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                // Boolean item: collapsed shows clean status chip; tap row to choose Ya / Tidak
+                const checked = value === true;
+                const statusTone = checked ? 'done' : missed ? 'missed' : 'idle';
+                const statusLabel = checked
+                  ? item.isOptional
+                    ? 'Ya'
+                    : `Ya (+${item.weight})`
+                  : missed
+                  ? item.isOptional
+                    ? 'Tidak'
+                    : `Tidak (-${item.weight})`
+                  : 'Pilih';
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`amalan-row expandable ${
+                      isLocked ? 'locked' : missed ? 'missed' : checked ? 'done' : ''
+                    } ${isExpanded ? 'expanded' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="amalan-row-trigger"
+                      disabled={isLocked}
+                      aria-expanded={isExpanded}
+                      onClick={toggleExpand}
                     >
                       <div className="amalan-info">
-                        <div style={{ flex: 1 }}>
+                        <div>
                           <div
                             className={`amalan-name ${
-                              missed ? 'missed-text' : isDone ? 'done-text' : ''
+                              !isLocked && missed
+                                ? 'missed-text'
+                                : !isLocked && checked
+                                ? 'done-text'
+                                : ''
                             }`}
                           >
                             {item.name}
-                            {missed && !item.isOptional && (
-                              <span className="missed-pts-badge">-{item.weight} poin</span>
-                            )}
+                            {item.isOptional && <span className="optional-tag">Opsional</span>}
+                            {item.tag && <span className="schedule-tag">{item.tag}</span>}
                             {item.schedule !== 'daily' && (
                               <span className="schedule-tag">
                                 {item.schedule === 'jumat' ? 'Jumat' : 'Senin/Kamis'}
                               </span>
                             )}
                           </div>
-                          {item.subtitle && <div className="amalan-sub">{item.subtitle}</div>}
-                          {!missed && (
-                            <div className="mini-progress">
-                              <div
-                                className="mini-progress-fill"
-                                style={{ width: `${percent}%` }}
-                              />
-                            </div>
-                          )}
+                          <div className={`amalan-sub ${isLocked ? 'locked-hint' : ''}`}>
+                            {isLocked
+                              ? `Belum masuk waktu (${lockInfo.unlockLabel})`
+                              : item.subtitle || (item.isOptional ? 'Amalan opsional' : `${item.weight} poin`)}
+                          </div>
                         </div>
                       </div>
 
-                      <div className="counter-controls">
-                        <button
-                          type="button"
-                          className="counter-btn"
-                          aria-label={`Kurangi ${item.name}`}
-                          onClick={() =>
-                            onUpdateEntry(selectedDate, item.id, Math.max(0, currentVal - step))
-                          }
-                        >
-                          <Minus size={14} />
-                        </button>
-                        <div className="counter-readout">
-                          {currentVal}/{target}{' '}
-                          <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>
-                            {item.unit}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="counter-btn"
-                          aria-label={`Tambah ${item.name}`}
-                          onClick={() => onUpdateEntry(selectedDate, item.id, currentVal + step)}
-                        >
-                          <Plus size={14} />
-                        </button>
-                        {!missed && currentVal < target && (
+                      {isLocked ? (
+                        <span className="status-chip locked">
+                          <Lock size={12} />
+                          <span>Belum waktunya</span>
+                        </span>
+                      ) : (
+                        <span className={`status-chip ${statusTone}`}>
+                          {checked && <Check size={13} />}
+                          {missed && <X size={13} />}
+                          <span>{statusLabel}</span>
+                          {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                        </span>
+                      )}
+                    </button>
+
+                    {isExpanded && (
+                      <div className="amalan-action-drawer">
+                        <div className="boolean-actions drawer-actions" role="group" aria-label={item.name}>
                           <button
                             type="button"
-                            className="counter-target-btn"
-                            onClick={() => onUpdateEntry(selectedDate, item.id, target)}
+                            className={`bool-pill yes-btn ${checked ? 'active' : ''}`}
+                            aria-pressed={checked}
+                            onClick={() => {
+                              onUpdateEntry(selectedDate, item.id, true);
+                              setExpandedItemId(null);
+                            }}
                           >
-                            Target
+                            <Check size={14} strokeWidth={2.75} />
+                            {item.isOptional ? 'Ya, Dilaksanakan' : `Ya (+${item.weight} poin)`}
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          className={`bool-pill missed-btn ${missed ? 'active' : ''}`}
-                          onClick={() =>
-                            onUpdateEntry(selectedDate, item.id, missed ? 0 : 'missed')
-                          }
-                          title={`Tandai tidak melaksanakan (${item.isOptional ? '0' : `-${item.weight}`} poin)`}
-                        >
-                          <X size={13} />
-                          Tidak
-                        </button>
-                      </div>
-                    </div>
-                  );
-                }
-
-                // Boolean item with Ya / Tidak options
-                const checked = value === true;
-                return (
-                  <div
-                    key={item.id}
-                    className={`amalan-row ${missed ? 'missed' : checked ? 'done' : ''}`}
-                  >
-                    <div
-                      className="amalan-info"
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => onUpdateEntry(selectedDate, item.id, !checked)}
-                    >
-                      <div>
-                        <div
-                          className={`amalan-name ${
-                            missed ? 'missed-text' : checked ? 'done-text' : ''
-                          }`}
-                        >
-                          {item.name}
-                          {item.isOptional && <span className="optional-tag">Opsional</span>}
-                          {item.tag && <span className="schedule-tag">{item.tag}</span>}
-                          {item.schedule !== 'daily' && (
-                            <span className="schedule-tag">
-                              {item.schedule === 'jumat' ? 'Jumat' : 'Senin/Kamis'}
-                            </span>
-                          )}
-                        </div>
-                        <div className="amalan-sub">
-                          {item.subtitle ? `${item.subtitle} · ` : ''}
-                          {item.isOptional ? (
-                            checked ? (
-                              <span style={{ color: 'var(--primary)', fontWeight: 700 }}>
-                                Tercatat ✓
-                              </span>
-                            ) : missed ? (
-                              <span style={{ color: 'var(--danger)', fontWeight: 700 }}>
-                                Tidak dikerjakan
-                              </span>
-                            ) : (
-                              'Opsional'
-                            )
-                          ) : missed ? (
-                            <span style={{ color: 'var(--danger)', fontWeight: 700 }}>
-                              -{item.weight} poin
-                            </span>
-                          ) : checked ? (
-                            <span style={{ color: 'var(--primary)', fontWeight: 700 }}>
-                              +{item.weight} poin
-                            </span>
-                          ) : (
-                            `+${item.weight} / -${item.weight} poin`
+                          <button
+                            type="button"
+                            className={`bool-pill missed-btn ${missed ? 'active' : ''}`}
+                            aria-pressed={missed}
+                            onClick={() => {
+                              onUpdateEntry(selectedDate, item.id, 'missed');
+                              setExpandedItemId(null);
+                            }}
+                          >
+                            <X size={14} strokeWidth={2.5} />
+                            {item.isOptional ? 'Tidak' : `Tidak (-${item.weight} poin)`}
+                          </button>
+                          {(checked || missed) && (
+                            <button
+                              type="button"
+                              className="bool-pill reset-btn"
+                              onClick={() => {
+                                onUpdateEntry(selectedDate, item.id, false);
+                                setExpandedItemId(null);
+                              }}
+                            >
+                              Belum
+                            </button>
                           )}
                         </div>
                       </div>
-                    </div>
-
-                    <div className="boolean-actions" role="group" aria-label={item.name}>
-                      <button
-                        type="button"
-                        className={`bool-pill yes-btn ${checked ? 'active' : ''}`}
-                        aria-pressed={checked}
-                        onClick={() => onUpdateEntry(selectedDate, item.id, checked ? false : true)}
-                      >
-                        <Check size={14} strokeWidth={2.75} />
-                        Ya
-                      </button>
-                      <button
-                        type="button"
-                        className={`bool-pill missed-btn ${missed ? 'active' : ''}`}
-                        aria-pressed={missed}
-                        onClick={() =>
-                          onUpdateEntry(selectedDate, item.id, missed ? false : 'missed')
-                        }
-                      >
-                        <X size={14} strokeWidth={2.5} />
-                        Tidak
-                      </button>
-                    </div>
+                    )}
                   </div>
                 );
               })}

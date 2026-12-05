@@ -1,4 +1,4 @@
-import { IslamicCalendarSettings, ScheduleMode } from '../types';
+import { AmalanItem, IslamicCalendarSettings, ScheduleMode } from '../types';
 
 const CALENDAR_SETTINGS_KEY = 'istiqamah_islamic_cal_v1';
 
@@ -112,6 +112,90 @@ export function isAfterMaghribNow(now: Date = new Date()): boolean {
 export function getTodayKey(now: Date = new Date()): string {
   const base = formatDateKey(now);
   return isAfterMaghribNow(now) ? addDays(base, 1) : base;
+}
+
+export interface PrayerTimeLockInfo {
+  locked: boolean;
+  unlockLabel?: string;
+}
+
+function formatClockMinutes(totalMinutes: number): string {
+  const normalized = ((totalMinutes % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(normalized / 60)).padStart(2, '0');
+  const mm = String(normalized % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+/**
+ * Determines whether a Sholat Wajib or Sholat Sunnah item is still locked
+ * because its prayer time has not yet arrived on the selected Islamic day.
+ * Past Islamic days are always unlocked so users can review or complete records.
+ */
+export function getPrayerTimeLockInfo(
+  item: Pick<AmalanItem, 'id' | 'category'>,
+  selectedDate: string,
+  now: Date = new Date()
+): PrayerTimeLockInfo {
+  if (item.category !== 'sholat_wajib' && item.category !== 'sholat_sunnah') {
+    return { locked: false };
+  }
+
+  const todayKey = getTodayKey(now);
+  if (selectedDate < todayKey) {
+    return { locked: false };
+  }
+  if (selectedDate > todayKey) {
+    return { locked: true, unlockLabel: 'Hari belum tiba' };
+  }
+
+  const settings = loadCalendarSettings();
+  const [mh, mm] = settings.maghribTime.split(':').map(Number);
+  const maghribMinutes = (mh || 18) * 60 + (mm || 0);
+  const toIslamicMinutes = (clockMinutes: number) =>
+    ((clockMinutes - maghribMinutes) % 1440 + 1440) % 1440;
+
+  const nowIslamic = toIslamicMinutes(now.getHours() * 60 + now.getMinutes());
+
+  let unlockClockMinutes: number | null = null;
+  switch (item.id) {
+    case 'sholat-maghrib':
+    case 'sunnah-badiyah-maghrib':
+      // Starts immediately at Maghrib (start of Islamic day)
+      return { locked: false };
+    case 'sholat-isya':
+    case 'sunnah-badiyah-isya':
+    case 'sunnah-tahajud':
+    case 'sunnah-witir':
+      // Enters at Isya (~1 hour after configured Maghrib)
+      unlockClockMinutes = maghribMinutes + 60;
+      break;
+    case 'sholat-subuh':
+    case 'sunnah-qabliyah-subuh':
+      unlockClockMinutes = 3 * 60 + 50; // ~03:50 (earliest Subuh across Indonesia)
+      break;
+    case 'sunnah-dhuha':
+      unlockClockMinutes = 5 * 60 + 45; // ~05:45 (after Syuruq)
+      break;
+    case 'sholat-dzuhur':
+    case 'sunnah-qabliyah-dzuhur':
+    case 'sunnah-badiyah-dzuhur':
+      unlockClockMinutes = 11 * 60 + 30; // ~11:30
+      break;
+    case 'sholat-ashar':
+      unlockClockMinutes = 14 * 60 + 45; // ~14:45
+      break;
+    default:
+      return { locked: false };
+  }
+
+  const requiredIslamic = toIslamicMinutes(unlockClockMinutes);
+  if (nowIslamic < requiredIslamic) {
+    return {
+      locked: true,
+      unlockLabel: `~${formatClockMinutes(unlockClockMinutes)}`,
+    };
+  }
+  return { locked: false };
 }
 
 export function isItemScheduledForDate(schedule: ScheduleMode, dateKey: string): boolean {
