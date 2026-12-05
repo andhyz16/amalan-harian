@@ -52,15 +52,6 @@ interface BookmarkState {
   ayatNomor: number;
 }
 
-interface FlipState {
-  direction: 'next' | 'prev';
-  fromPage: number;
-  toPage: number;
-  angle: number; // 0 (flat) .. 100 (flipped into right spine)
-  transitionMs: number;
-  isDragging: boolean;
-}
-
 interface QuranViewProps {
   initialSurah?: number | null;
   onConsumeInitialSurah?: () => void;
@@ -163,27 +154,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [pageJumpOpen, setPageJumpOpen] = useState(false);
   const [pageJumpInput, setPageJumpInput] = useState(String(loadMushafLastPage()));
 
-  // Fullscreen & 3D Paper Page-Flip State
+  // Fullscreen State
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenBarsHidden, setFullscreenBarsHidden] = useState(false);
-  const [flipState, setFlipState] = useState<FlipState | null>(null);
 
   const surahCacheRef = useRef<Map<number, SurahDetail>>(new Map());
-  const bookStageRef = useRef<HTMLDivElement | null>(null);
-  const flipTimerRef = useRef<number | null>(null);
-  const flipRafRef = useRef<number | null>(null);
-  const flipStateRef = useRef<FlipState | null>(null);
-  const dragStartRef = useRef<{
-    x: number;
-    y: number;
-    time: number;
-    locked: 'h' | 'v' | null;
-  } | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const didSwipeRef = useRef(false);
-
-  useEffect(() => {
-    flipStateRef.current = flipState;
-  }, [flipState]);
 
   const surahMap = useMemo(() => {
     const map = new Map<number, SurahSummary>();
@@ -234,21 +211,6 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   }, [surahs.length]);
 
-  const clearFlipTimers = () => {
-    if (flipTimerRef.current !== null) {
-      window.clearTimeout(flipTimerRef.current);
-      flipTimerRef.current = null;
-    }
-    if (flipRafRef.current !== null) {
-      window.cancelAnimationFrame(flipRafRef.current);
-      flipRafRef.current = null;
-    }
-  };
-
-  useEffect(() => {
-    return () => clearFlipTimers();
-  }, []);
-
   const toggleFullscreen = (force?: boolean) => {
     const next = typeof force === 'boolean' ? force : !isFullscreen;
     setIsFullscreen(next);
@@ -289,15 +251,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
     };
   }, [isFullscreen]);
 
-  const goToMushafPage = (pageNum: number, preserveLoaded = false) => {
-    clearFlipTimers();
-    setFlipState(null);
+  const goToMushafPage = (pageNum: number) => {
     const clamped = Math.max(1, Math.min(604, pageNum));
-    if (clamped !== mushafPage && !preserveLoaded) {
+    if (clamped !== mushafPage) {
       setMushafImgLoaded(false);
-      setMushafImgError(false);
-    } else if (preserveLoaded) {
-      setMushafImgLoaded(true);
       setMushafImgError(false);
     }
     setMushafPage(clamped);
@@ -312,65 +269,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   };
 
-  const flipToAdjacentPage = (direction: 'next' | 'prev') => {
-    const activeFlip = flipStateRef.current;
-    let basePage = mushafPage;
-
-    // If a previous flip is still finishing, commit it immediately so rapid flips feel snappy
-    if (activeFlip) {
-      clearFlipTimers();
-      basePage = activeFlip.toPage;
-      setMushafPage(basePage);
-      setPageJumpInput(String(basePage));
-      try {
-        localStorage.setItem(MUSHAF_LAST_PAGE_KEY, String(basePage));
-      } catch {
-        // Ignore
-      }
-    }
-
-    const targetPage = direction === 'next' ? basePage + 1 : basePage - 1;
-    if (targetPage < 1 || targetPage > 604) {
-      setFlipState(null);
-      return;
-    }
-
-    setMushafOverlayOpen(false);
-    setPageJumpOpen(false);
-    setMushafImgError(false);
-
-    const startAngle = direction === 'next' ? 0 : 100;
-    const endAngle = direction === 'next' ? 100 : 0;
-    const durationMs = 520;
-
-    setFlipState({
-      direction,
-      fromPage: basePage,
-      toPage: targetPage,
-      angle: startAngle,
-      transitionMs: 0,
-      isDragging: false,
-    });
-
-    flipRafRef.current = window.requestAnimationFrame(() => {
-      flipRafRef.current = window.requestAnimationFrame(() => {
-        setFlipState({
-          direction,
-          fromPage: basePage,
-          toPage: targetPage,
-          angle: endAngle,
-          transitionMs: durationMs,
-          isDragging: false,
-        });
-      });
-    });
-
-    flipTimerRef.current = window.setTimeout(() => {
-      goToMushafPage(targetPage, true);
-    }, durationMs + 30);
-  };
-
-  // Preload adjacent Mushaf pages silently for instant zero-flicker paper turns
+  // Preload adjacent Mushaf pages silently so switching pages feels instant
   useEffect(() => {
     if (readMode !== 'mushaf') return;
     const pagesToPreload = [mushafPage + 1, mushafPage + 2, mushafPage - 1];
@@ -401,12 +300,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
       if (readMode !== 'mushaf' || pickerModalOpen || mushafOverlayOpen) return;
 
-      if (e.key === 'ArrowLeft') {
+      if (e.key === 'ArrowLeft' && mushafPage < 604) {
         e.preventDefault();
-        flipToAdjacentPage('next');
-      } else if (e.key === 'ArrowRight') {
+        goToMushafPage(mushafPage + 1);
+      } else if (e.key === 'ArrowRight' && mushafPage > 1) {
         e.preventDefault();
-        flipToAdjacentPage('prev');
+        goToMushafPage(mushafPage - 1);
       }
     };
 
@@ -557,113 +456,32 @@ export const QuranView: React.FC<QuranViewProps> = ({
   if (readMode === 'mushaf') {
     const isPageBookmarked = mushafBookmark === mushafPage;
 
-    // Interactive finger drag handlers for realistic paper-turning
+    // Lightweight, lag-free swipe & tap navigation (no heavy 3D animation)
     const handleMushafTouchStart = (e: React.TouchEvent) => {
       if (mushafOverlayOpen || pickerModalOpen) return;
       const touch = e.touches[0];
       if (!touch) return;
       didSwipeRef.current = false;
-
-      // Finish any in-flight flip cleanly before starting a new drag
-      const pending = flipStateRef.current;
-      if (pending && !pending.isDragging) {
-        goToMushafPage(pending.toPage, true);
-      }
-
-      dragStartRef.current = {
-        x: touch.clientX,
-        y: touch.clientY,
-        time: Date.now(),
-        locked: null,
-      };
-    };
-
-    const handleMushafTouchMove = (e: React.TouchEvent) => {
-      const start = dragStartRef.current;
-      if (!start || mushafOverlayOpen || pickerModalOpen) return;
-      const touch = e.touches[0];
-      if (!touch) return;
-
-      const dx = touch.clientX - start.x;
-      const dy = touch.clientY - start.y;
-
-      if (!start.locked) {
-        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        start.locked = Math.abs(dx) > Math.abs(dy) * 1.1 ? 'h' : 'v';
-      }
-      if (start.locked !== 'h') return;
-
-      didSwipeRef.current = true;
-      const stageWidth = bookStageRef.current?.clientWidth || window.innerWidth || 360;
-
-      // Swipe Left -> Right (dx > 0): Next page (page + 1) in RTL Arabic Mushaf
-      if (dx > 0 && mushafPage < 604) {
-        const progress = Math.max(0, Math.min(1, dx / (stageWidth * 0.72)));
-        setFlipState({
-          direction: 'next',
-          fromPage: mushafPage,
-          toPage: mushafPage + 1,
-          angle: progress * 100,
-          transitionMs: 0,
-          isDragging: true,
-        });
-      } else if (dx < 0 && mushafPage > 1) {
-        // Swipe Right -> Left (dx < 0): Previous page (page - 1) in RTL Arabic Mushaf
-        const progress = Math.max(0, Math.min(1, -dx / (stageWidth * 0.72)));
-        setFlipState({
-          direction: 'prev',
-          fromPage: mushafPage,
-          toPage: mushafPage - 1,
-          angle: (1 - progress) * 100,
-          transitionMs: 0,
-          isDragging: true,
-        });
-      }
+      touchStartRef.current = { x: touch.clientX, y: touch.clientY };
     };
 
     const handleMushafTouchEnd = (e: React.TouchEvent) => {
-      const start = dragStartRef.current;
-      dragStartRef.current = null;
-      if (!start) return;
+      const start = touchStartRef.current;
+      touchStartRef.current = null;
+      if (!start || mushafOverlayOpen || pickerModalOpen) return;
 
-      const fs = flipStateRef.current;
-      if (!fs || !fs.isDragging) return;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
 
-      const endX = e.changedTouches[0]?.clientX ?? start.x;
-      const dx = endX - start.x;
-      const elapsed = Math.max(1, Date.now() - start.time);
-      const velocity = Math.abs(dx) / elapsed;
-      const progress = fs.direction === 'next' ? fs.angle / 100 : (100 - fs.angle) / 100;
-      const shouldCommit = progress > 0.24 || velocity > 0.42;
-
-      clearFlipTimers();
-
-      if (shouldCommit) {
-        const rem = Math.max(0.15, 1 - progress);
-        const durationMs = Math.round(180 + rem * 270);
-        const targetAngle = fs.direction === 'next' ? 100 : 0;
-        const targetPage = fs.toPage;
-        setFlipState({
-          ...fs,
-          angle: targetAngle,
-          transitionMs: durationMs,
-          isDragging: false,
-        });
-        flipTimerRef.current = window.setTimeout(() => {
-          goToMushafPage(targetPage, true);
-        }, durationMs + 25);
-      } else {
-        const durationMs = Math.round(160 + progress * 180);
-        const originAngle = fs.direction === 'next' ? 0 : 100;
-        setFlipState({
-          ...fs,
-          angle: originAngle,
-          transitionMs: durationMs,
-          isDragging: false,
-        });
-        flipTimerRef.current = window.setTimeout(() => {
-          setFlipState(null);
-        }, durationMs + 25);
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        didSwipeRef.current = true;
+        if (dx > 0 && mushafPage < 604) {
+          goToMushafPage(mushafPage + 1);
+        } else if (dx < 0 && mushafPage > 1) {
+          goToMushafPage(mushafPage - 1);
+        }
       }
     };
 
@@ -678,52 +496,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
       const relX = (e.clientX - rect.left) / rect.width;
 
       if (relX < 0.22 && mushafPage < 604) {
-        flipToAdjacentPage('next');
+        goToMushafPage(mushafPage + 1);
       } else if (relX > 0.78 && mushafPage > 1) {
-        flipToAdjacentPage('prev');
+        goToMushafPage(mushafPage - 1);
       } else if (isFullscreen) {
         setFullscreenBarsHidden((v) => !v);
       }
     };
-
-    // Determine which page is underneath and which page is on the turning paper leaf
-    const basePage = flipState
-      ? flipState.direction === 'next'
-        ? flipState.toPage
-        : flipState.fromPage
-      : mushafPage;
-    const leafPage = flipState
-      ? flipState.direction === 'next'
-        ? flipState.fromPage
-        : flipState.toPage
-      : null;
-
-    const leafAngle = flipState ? flipState.angle : 0;
-    const underShadowOpacity = flipState
-      ? Math.max(0, Math.min(0.85, (1 - leafAngle / 95) * 0.85))
-      : 0;
-    const leafOpacity = flipState
-      ? flipState.isDragging
-        ? leafAngle <= 84
-          ? 1
-          : Math.max(0, 1 - (leafAngle - 84) / 16)
-        : leafAngle >= 96
-        ? 0
-        : 1
-      : 1;
-    const leafTransition = flipState && flipState.transitionMs > 0
-      ? flipState.angle >= 96
-        ? `transform ${flipState.transitionMs}ms cubic-bezier(0.28, 0.08, 0.22, 1), opacity ${Math.round(
-            flipState.transitionMs * 0.22
-          )}ms ease ${Math.round(flipState.transitionMs * 0.74)}ms`
-        : `transform ${flipState.transitionMs}ms cubic-bezier(0.28, 0.08, 0.22, 1), opacity ${Math.round(
-            flipState.transitionMs * 0.16
-          )}ms ease 0ms`
-      : 'none';
-    const underShadowTransition =
-      flipState && flipState.transitionMs > 0
-        ? `opacity ${flipState.transitionMs}ms cubic-bezier(0.28, 0.08, 0.22, 1)`
-        : 'none';
 
     return (
       <div className={`mushaf-clean-shell ${isFullscreen ? 'is-fullscreen' : ''}`}>
@@ -785,16 +564,16 @@ export const QuranView: React.FC<QuranViewProps> = ({
             </div>
           </div>
 
-          {/* Authentic 15-Line Calligraphic Madinah Mushaf with 3D Paper-Flip Stage */}
+          {/* Authentic 15-Line Calligraphic Madinah Mushaf Page Image */}
           <div className="mushaf-canvas-wrap">
-            {!mushafImgLoaded && !mushafImgError && !flipState && (
+            {!mushafImgLoaded && !mushafImgError && (
               <div className="mushaf-loading-overlay">
                 <RefreshCw size={22} className="spin" style={{ color: 'var(--primary)' }} />
                 <span>Memuat halaman {mushafPage}...</span>
               </div>
             )}
 
-            {mushafImgError && !flipState ? (
+            {mushafImgError ? (
               <div className="mushaf-error-box">
                 <p>Halaman {mushafPage} gagal dimuat. Periksa koneksi internet Anda.</p>
                 <button
@@ -810,68 +589,23 @@ export const QuranView: React.FC<QuranViewProps> = ({
               </div>
             ) : (
               <div
-                className="mushaf-book-viewport"
+                className="mushaf-page-frame"
                 onTouchStart={handleMushafTouchStart}
-                onTouchMove={handleMushafTouchMove}
                 onTouchEnd={handleMushafTouchEnd}
-                onTouchCancel={handleMushafTouchEnd}
                 onClick={handleMushafStageClick}
               >
-                <div className="mushaf-book-stage" ref={bookStageRef}>
-                  {/* Base Page Layer (underneath during a turn, or the static current page) */}
-                  <div className="mushaf-sheet-base">
-                    <img
-                      key={`base-${basePage}`}
-                      src={getMushafImageUrl(basePage)}
-                      alt={`Mushaf Al-Qur'an Halaman ${basePage}`}
-                      draggable={false}
-                      className={`mushaf-page-img ${
-                        flipState || mushafImgLoaded ? 'loaded' : ''
-                      }`}
-                      onLoad={() => setMushafImgLoaded(true)}
-                      onError={() => {
-                        if (!flipState) {
-                          setMushafImgError(true);
-                          setMushafImgLoaded(true);
-                        }
-                      }}
-                    />
-                    <div className="mushaf-spine-crease" aria-hidden="true" />
-                    {flipState && (
-                      <div
-                        className="mushaf-under-shadow"
-                        aria-hidden="true"
-                        style={{
-                          opacity: underShadowOpacity,
-                          transition: underShadowTransition,
-                        }}
-                      />
-                    )}
-                  </div>
-
-                  {/* 3D Turning Paper Leaf (hinged on right spine like a real Arabic Mushaf) */}
-                  {flipState && leafPage !== null && (
-                    <div
-                      className="mushaf-flip-leaf"
-                      aria-hidden="true"
-                      style={{
-                        transform: `rotateY(${leafAngle}deg)`,
-                        opacity: leafOpacity,
-                        transition: leafTransition,
-                      }}
-                    >
-                      <img
-                        key={`leaf-${leafPage}`}
-                        src={getMushafImageUrl(leafPage)}
-                        alt=""
-                        draggable={false}
-                        className="mushaf-page-img loaded"
-                      />
-                      <div className="mushaf-leaf-shade" />
-                      <div className="mushaf-leaf-edge-highlight" />
-                    </div>
-                  )}
-                </div>
+                <img
+                  key={mushafPage}
+                  src={getMushafImageUrl(mushafPage)}
+                  alt={`Mushaf Al-Qur'an Halaman ${mushafPage}`}
+                  draggable={false}
+                  className={`mushaf-page-img ${mushafImgLoaded ? 'loaded' : ''}`}
+                  onLoad={() => setMushafImgLoaded(true)}
+                  onError={() => {
+                    setMushafImgError(true);
+                    setMushafImgLoaded(true);
+                  }}
+                />
               </div>
             )}
 
@@ -1063,22 +797,20 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 type="button"
                 className="mushaf-arrow-btn"
                 disabled={mushafPage >= 604}
-                onClick={() => flipToAdjacentPage('next')}
+                onClick={() => goToMushafPage(mushafPage + 1)}
                 aria-label="Halaman berikutnya"
-                title="Halaman berikutnya (geser kiri → kanan)"
+                title="Halaman berikutnya"
               >
                 <ChevronLeft size={18} />
               </button>
-              <span className="mushaf-clean-pagenum">
-                {flipState ? flipState.toPage : mushafPage}
-              </span>
+              <span className="mushaf-clean-pagenum">{mushafPage}</span>
               <button
                 type="button"
                 className="mushaf-arrow-btn"
                 disabled={mushafPage <= 1}
-                onClick={() => flipToAdjacentPage('prev')}
+                onClick={() => goToMushafPage(mushafPage - 1)}
                 aria-label="Halaman sebelumnya"
-                title="Halaman sebelumnya (geser kanan → kiri)"
+                title="Halaman sebelumnya"
               >
                 <ChevronRight size={18} />
               </button>
