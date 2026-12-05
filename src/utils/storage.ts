@@ -6,7 +6,7 @@ const DATA_STORAGE_KEY = 'istiqamah_app_data_v1';
 const THEME_STORAGE_KEY = 'istiqamah_theme_v3';
 const FONT_STORAGE_KEY = 'istiqamah_font_v1';
 
-const CURRENT_DATA_VERSION = 3;
+const CURRENT_DATA_VERSION = 4;
 
 export function createInitialAppData(): AppData {
   return {
@@ -23,9 +23,10 @@ function migrateAppData(data: AppData): AppData {
     return data;
   }
 
-  // v1 -> v2:
-  // - Remove subtitles on default 5 daily prayers
-  // - Replace generic 'sunnah-rawatib' with the 5 explicit Rawatib Muakkad items (12 rakaat)
+  // v1 -> v2 -> v3 -> v4:
+  // - v2: Remove subtitles on default 5 daily prayers; replace generic 'sunnah-rawatib' with 5 explicit Rawatib Muakkad items (12 rakaat)
+  // - v3: Order prayers & sunnah starting from Maghrib (Islamic day)
+  // - v4: Separate Qiyamul Lail / Tahajud and Sholat Witir into distinct items
   const existingById = new Map(data.items.map((item) => [item.id, item]));
   const customItems = data.items.filter((item) => item.isCustom);
 
@@ -212,6 +213,8 @@ export function generateDemoData(baseItems = DEFAULT_AMALAN_ITEMS): AppData {
         const prob =
           item.id === 'sunnah-tahajud'
             ? 0.42 + consistencyBoost
+            : item.id === 'sunnah-witir'
+            ? 0.58 + consistencyBoost
             : item.id === 'amal-puasa-sunnah'
             ? 0.5 + consistencyBoost
             : 0.62 + consistencyBoost;
