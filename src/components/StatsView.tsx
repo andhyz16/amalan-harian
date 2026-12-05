@@ -28,6 +28,7 @@ import {
   computePrayerBreakdown,
   computeStreaks,
   getScoreLevel,
+  ScoreLevel,
 } from '../utils/metrics';
 
 interface StatsViewProps {
@@ -67,7 +68,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
           gregorianShort: string;
           dateKey: string;
           score: number;
-          level: 0 | 1 | 2 | 3 | 4;
+          level: ScoreLevel;
           isToday: boolean;
           isFuture: boolean;
           meetsTarget: boolean;
@@ -185,7 +186,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
     const startKey = addDays(endOfWeekKey, -(totalWeeks * 7 - 1));
 
     const weeks: {
-      cells: { date: string; score: number; level: 0 | 1 | 2 | 3 | 4; isFuture: boolean }[];
+      cells: { date: string; score: number; level: ScoreLevel; isFuture: boolean }[];
       monthLabel?: string;
     }[] = [];
 
@@ -373,7 +374,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
               >
                 <span className="month-cal-day">{cell.hijriDay}</span>
                 <span className="month-cal-greg">{cell.gregorianShort}</span>
-                {!cell.isFuture && cell.score > 0 && (
+                {!cell.isFuture && cell.score !== 0 && (
                   <span className="month-cal-score">{cell.score}%</span>
                 )}
                 {cell.meetsTarget && <span className="month-cal-dot" aria-hidden="true" />}
@@ -562,7 +563,10 @@ export const StatsView: React.FC<StatsViewProps> = ({
               const slotW = plotW / chartData.length;
               const barW = Math.max(8, Math.min(34, slotW * 0.65));
               const x = 42 + idx * slotW + (slotW - barW) / 2;
-              const barH = Math.max(2, (day.score / 100) * 140);
+              const isNeg = day.score < 0;
+              const barH = isNeg
+                ? 10
+                : Math.max(2, (Math.min(100, day.score) / 100) * 140);
               const y = 165 - barH;
               const meetsTarget = day.score >= data.streakThreshold;
               const showLabel =
@@ -583,7 +587,9 @@ export const StatsView: React.FC<StatsViewProps> = ({
                     height={barH}
                     rx={Math.min(6, barW / 2)}
                     fill={
-                      day.score === 0
+                      isNeg
+                        ? 'var(--danger)'
+                        : day.score === 0
                         ? 'var(--heat-0)'
                         : meetsTarget
                         ? 'var(--primary)'
@@ -623,16 +629,22 @@ export const StatsView: React.FC<StatsViewProps> = ({
           {CATEGORIES.map((cat) => {
             const stat = categoryStats.find((s) => s.category === cat.id);
             const pct = stat?.averagePercent ?? 0;
+            const visualPct = Math.max(0, Math.min(100, pct));
             return (
               <div key={cat.id} className="bar-row">
                 <div className="bar-meta">
                   <span>{cat.shortLabel}</span>
-                  <span style={{ color: 'var(--primary)' }}>{pct}%</span>
+                  <span style={{ color: pct < 0 ? 'var(--danger)' : 'var(--primary)' }}>
+                    {pct}%
+                  </span>
                 </div>
                 <div className="bar-track">
                   <div
                     className="bar-fill"
-                    style={{ width: `${pct}%`, backgroundColor: cat.accent }}
+                    style={{
+                      width: `${visualPct}%`,
+                      backgroundColor: pct < 0 ? 'var(--danger)' : cat.accent,
+                    }}
                   />
                 </div>
               </div>
@@ -645,18 +657,19 @@ export const StatsView: React.FC<StatsViewProps> = ({
           <div className="card-header-row">
             <div>
               <h2 className="card-title">Kualitas Sholat 5 Waktu (30 Hari)</h2>
-              <p className="card-subtitle">Proporsi Jamaah, Tepat Waktu, dan Telat</p>
+              <p className="card-subtitle">Proporsi Jamaah, Tepat Waktu, Telat, dan Tidak</p>
             </div>
           </div>
 
           {prayerBreakdown.map((p) => {
-            const total = Math.max(1, p.jamaah + p.ontime + p.late + p.none);
+            const total = Math.max(1, p.jamaah + p.ontime + p.late + p.missed + p.none);
             return (
               <div key={p.id} className="bar-row">
                 <div className="bar-meta">
                   <span>{p.name}</span>
-                  <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    {p.jamaah} Jamaah · {p.ontime} Tepat · {p.late} Telat
+                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    {p.jamaah} Jmh · {p.ontime} Tpt · {p.late} Tlt
+                    {p.missed > 0 ? ` · ${p.missed} Tidak` : ''}
                   </span>
                 </div>
                 <div className="bar-track">
@@ -684,6 +697,14 @@ export const StatsView: React.FC<StatsViewProps> = ({
                     }}
                     title={`Telat/Munfarid: ${p.late} hari`}
                   />
+                  <div
+                    className="bar-fill"
+                    style={{
+                      width: `${(p.missed / total) * 100}%`,
+                      backgroundColor: '#CC3B3B',
+                    }}
+                    title={`Tidak melaksanakan: ${p.missed} hari`}
+                  />
                 </div>
               </div>
             );
@@ -703,10 +724,13 @@ export const StatsView: React.FC<StatsViewProps> = ({
               <span className="legend-box" style={{ background: '#0F6B51' }} /> Jamaah
             </span>
             <span className="legend-row">
-              <span className="legend-box" style={{ background: '#25A57C' }} /> Tepat Waktu
+              <span className="legend-box" style={{ background: '#25A57C' }} /> Tepat
             </span>
             <span className="legend-row">
               <span className="legend-box" style={{ background: '#D4A138' }} /> Telat
+            </span>
+            <span className="legend-row">
+              <span className="legend-box" style={{ background: '#CC3B3B' }} /> Tidak
             </span>
             <span className="legend-row">
               <span className="legend-box" style={{ background: 'var(--bg-subtle)' }} /> Belum

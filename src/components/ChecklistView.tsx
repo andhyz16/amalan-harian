@@ -12,6 +12,7 @@ import {
   Plus,
   Sparkles,
   Target,
+  X,
 } from 'lucide-react';
 import { CATEGORIES, DAILY_QUOTES } from '../data/defaults';
 import { AmalanItem, DayRecord, EntryValue, PrayerQuality } from '../types';
@@ -27,6 +28,8 @@ import {
   computeDaySummary,
   getEntryRatio,
   getScheduledItems,
+  isEntryMissed,
+  PRAYER_MISSED_PENALTY,
   PRAYER_QUALITY_META,
   StreakInfo,
 } from '../utils/metrics';
@@ -41,7 +44,7 @@ interface ChecklistViewProps {
   onUpdateNote: (dateKey: string, note: string) => void;
 }
 
-const PRAYER_OPTIONS: PrayerQuality[] = ['jamaah', 'ontime', 'late', 'none'];
+const PRAYER_OPTIONS: PrayerQuality[] = ['jamaah', 'ontime', 'late', 'none', 'missed'];
 
 export const ChecklistView: React.FC<ChecklistViewProps> = ({
   selectedDate,
@@ -85,22 +88,27 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
   );
   const quote = DAILY_QUOTES[Math.abs(dayOfYear) % DAILY_QUOTES.length];
 
-  // SVG Score Ring math
+  // SVG Score Ring math (visual arc clamped 0..100, text shows real signed score & points)
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (summary.score / 100) * circumference;
+  const clampedRingScore = Math.max(0, Math.min(100, summary.score));
+  const strokeDashoffset = circumference - (clampedRingScore / 100) * circumference;
 
   const hijriFullLabel = formatHijriFullWithWeekday(selectedDate);
   const gregorianLabel = formatGregorianDate(selectedDate);
   const isEveningCycle = isToday && isAfterMaghribNow();
 
   const motivationText =
-    summary.score >= 90
+    summary.prayerMissed > 0
+      ? `Ada ${summary.prayerMissed} sholat wajib terlewat (${summary.prayerMissed * PRAYER_MISSED_PENALTY} poin) — segera bertaubat & jaga waktu berikutnya`
+      : summary.score < 0
+      ? `Skor sementara ${summary.earnedWeight} poin — kejar dengan amalan berikutnya`
+      : summary.score >= 90
       ? 'MasyaAllah, hari yang sangat produktif dalam ibadah!'
       : summary.score >= streak.threshold
       ? 'Alhamdulillah, target istiqamah hari ini tercapai!'
       : summary.score > 0
-      ? `Sedikit lagi menuju target ${streak.threshold}% hari ini`
+      ? `Poin ${summary.earnedWeight}/${summary.totalWeight} · sedikit lagi menuju target ${streak.threshold}%`
       : 'Awali hari dengan niat ikhlas dan sholat tepat waktu';
 
   return (
@@ -196,7 +204,13 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                   cy="46"
                   r={radius}
                   fill="none"
-                  stroke={summary.score >= streak.threshold ? '#FFE599' : '#FFFFFF'}
+                  stroke={
+                    summary.score < 0
+                      ? '#FCA5A5'
+                      : summary.score >= streak.threshold
+                      ? '#FFE599'
+                      : '#FFFFFF'
+                  }
                   strokeWidth="8"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
@@ -207,7 +221,9 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
               </svg>
               <div className="score-ring-center">
                 <div className="score-ring-val">{summary.score}%</div>
-                <div className="score-ring-label">Skor</div>
+                <div className="score-ring-label">
+                  {summary.earnedWeight < 0 ? `${summary.earnedWeight} pt` : 'Skor'}
+                </div>
               </div>
             </div>
 
@@ -321,6 +337,7 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
             <div className="item-list">
               {catItems.map((item) => {
                 const value = record?.entries?.[item.id];
+                const missed = isEntryMissed(value);
                 const ratio = getEntryRatio(item, value);
                 const isDone = ratio >= 0.85;
 
@@ -329,17 +346,30 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className={`amalan-row ${quality === 'jamaah' || quality === 'ontime' ? 'done' : ''}`}
+                      className={`amalan-row ${
+                        quality === 'missed'
+                          ? 'missed'
+                          : quality === 'jamaah' || quality === 'ontime'
+                          ? 'done'
+                          : ''
+                      }`}
                     >
                       <div className="amalan-info">
                         <div>
-                          <div className={`amalan-name ${isDone ? 'done-text' : ''}`}>
+                          <div
+                            className={`amalan-name ${
+                              quality === 'missed' ? 'missed-text' : isDone ? 'done-text' : ''
+                            }`}
+                          >
                             {item.name}
+                            {quality === 'missed' && (
+                              <span className="missed-pts-badge">{PRAYER_MISSED_PENALTY} poin</span>
+                            )}
                           </div>
                           {item.subtitle && <div className="amalan-sub">{item.subtitle}</div>}
                         </div>
                       </div>
-                      <div className="prayer-selector" role="group" aria-label={item.name}>
+                      <div className="prayer-selector five-opt" role="group" aria-label={item.name}>
                         {PRAYER_OPTIONS.map((opt) => (
                           <button
                             key={opt}
@@ -359,14 +389,24 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                   const currentVal = typeof value === 'number' ? value : 0;
                   const target = item.target ?? 1;
                   const step = item.step ?? 1;
-                  const percent = Math.min(100, Math.round((currentVal / target) * 100));
+                  const percent = missed ? 0 : Math.min(100, Math.round((currentVal / target) * 100));
 
                   return (
-                    <div key={item.id} className={`amalan-row ${isDone ? 'done' : ''}`}>
+                    <div
+                      key={item.id}
+                      className={`amalan-row ${missed ? 'missed' : isDone ? 'done' : ''}`}
+                    >
                       <div className="amalan-info">
                         <div style={{ flex: 1 }}>
-                          <div className={`amalan-name ${isDone ? 'done-text' : ''}`}>
+                          <div
+                            className={`amalan-name ${
+                              missed ? 'missed-text' : isDone ? 'done-text' : ''
+                            }`}
+                          >
                             {item.name}
+                            {missed && !item.isOptional && (
+                              <span className="missed-pts-badge">-{item.weight} poin</span>
+                            )}
                             {item.schedule !== 'daily' && (
                               <span className="schedule-tag">
                                 {item.schedule === 'jumat' ? 'Jumat' : 'Senin/Kamis'}
@@ -374,12 +414,14 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                             )}
                           </div>
                           {item.subtitle && <div className="amalan-sub">{item.subtitle}</div>}
-                          <div className="mini-progress">
-                            <div
-                              className="mini-progress-fill"
-                              style={{ width: `${percent}%` }}
-                            />
-                          </div>
+                          {!missed && (
+                            <div className="mini-progress">
+                              <div
+                                className="mini-progress-fill"
+                                style={{ width: `${percent}%` }}
+                              />
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -408,7 +450,7 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                         >
                           <Plus size={14} />
                         </button>
-                        {currentVal < target && (
+                        {!missed && currentVal < target && (
                           <button
                             type="button"
                             className="counter-target-btn"
@@ -417,34 +459,40 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                             Target
                           </button>
                         )}
+                        <button
+                          type="button"
+                          className={`bool-pill missed-btn ${missed ? 'active' : ''}`}
+                          onClick={() =>
+                            onUpdateEntry(selectedDate, item.id, missed ? 0 : 'missed')
+                          }
+                          title={`Tandai tidak melaksanakan (${item.isOptional ? '0' : `-${item.weight}`} poin)`}
+                        >
+                          <X size={13} />
+                          Tidak
+                        </button>
                       </div>
                     </div>
                   );
                 }
 
-                // Boolean item
+                // Boolean item with Ya / Tidak options
                 const checked = value === true;
                 return (
-                  <div key={item.id} className={`amalan-row ${checked ? 'done' : ''}`}>
+                  <div
+                    key={item.id}
+                    className={`amalan-row ${missed ? 'missed' : checked ? 'done' : ''}`}
+                  >
                     <div
                       className="amalan-info"
                       style={{ cursor: 'pointer' }}
                       onClick={() => onUpdateEntry(selectedDate, item.id, !checked)}
                     >
-                      <button
-                        type="button"
-                        className={`check-toggle ${checked ? 'checked' : ''}`}
-                        aria-pressed={checked}
-                        aria-label={`Tandai ${item.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onUpdateEntry(selectedDate, item.id, !checked);
-                        }}
-                      >
-                        <Check size={15} strokeWidth={3} />
-                      </button>
                       <div>
-                        <div className={`amalan-name ${checked ? 'done-text' : ''}`}>
+                        <div
+                          className={`amalan-name ${
+                            missed ? 'missed-text' : checked ? 'done-text' : ''
+                          }`}
+                        >
                           {item.name}
                           {item.isOptional && <span className="optional-tag">Opsional</span>}
                           {item.tag && <span className="schedule-tag">{item.tag}</span>}
@@ -454,18 +502,57 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
                             </span>
                           )}
                         </div>
-                        {item.subtitle && <div className="amalan-sub">{item.subtitle}</div>}
+                        <div className="amalan-sub">
+                          {item.subtitle ? `${item.subtitle} · ` : ''}
+                          {item.isOptional ? (
+                            checked ? (
+                              <span style={{ color: 'var(--primary)', fontWeight: 700 }}>
+                                Tercatat ✓
+                              </span>
+                            ) : missed ? (
+                              <span style={{ color: 'var(--danger)', fontWeight: 700 }}>
+                                Tidak dikerjakan
+                              </span>
+                            ) : (
+                              'Opsional'
+                            )
+                          ) : missed ? (
+                            <span style={{ color: 'var(--danger)', fontWeight: 700 }}>
+                              -{item.weight} poin
+                            </span>
+                          ) : checked ? (
+                            <span style={{ color: 'var(--primary)', fontWeight: 700 }}>
+                              +{item.weight} poin
+                            </span>
+                          ) : (
+                            `+${item.weight} / -${item.weight} poin`
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <span
-                      style={{
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        color: checked ? 'var(--primary)' : 'var(--text-muted)',
-                      }}
-                    >
-                      {item.isOptional ? (checked ? 'Tercatat ✓' : 'Opsional') : `+${item.weight} poin`}
-                    </span>
+
+                    <div className="boolean-actions" role="group" aria-label={item.name}>
+                      <button
+                        type="button"
+                        className={`bool-pill yes-btn ${checked ? 'active' : ''}`}
+                        aria-pressed={checked}
+                        onClick={() => onUpdateEntry(selectedDate, item.id, checked ? false : true)}
+                      >
+                        <Check size={14} strokeWidth={2.75} />
+                        Ya
+                      </button>
+                      <button
+                        type="button"
+                        className={`bool-pill missed-btn ${missed ? 'active' : ''}`}
+                        aria-pressed={missed}
+                        onClick={() =>
+                          onUpdateEntry(selectedDate, item.id, missed ? false : 'missed')
+                        }
+                      >
+                        <X size={14} strokeWidth={2.5} />
+                        Tidak
+                      </button>
+                    </div>
                   </div>
                 );
               })}

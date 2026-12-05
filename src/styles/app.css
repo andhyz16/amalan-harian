@@ -941,6 +941,70 @@ textarea {
   background: color-mix(in srgb, var(--primary-soft) 55%, transparent);
 }
 
+.amalan-row.missed {
+  background: color-mix(in srgb, var(--danger-soft) 72%, transparent);
+}
+
+.amalan-name.missed-text {
+  color: var(--danger);
+}
+
+.missed-pts-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.boolean-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bool-pill {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.bool-pill.yes-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.bool-pill.yes-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.bool-pill.missed-btn:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.bool-pill.missed-btn.active {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
 .amalan-info {
   display: flex;
   align-items: flex-start;
@@ -1049,6 +1113,12 @@ textarea {
 .prayer-opt.active-none {
   background: var(--bg-elevated);
   color: var(--text-muted);
+  box-shadow: var(--shadow-sm);
+}
+
+.prayer-opt.active-missed {
+  background: var(--danger);
+  color: #ffffff;
   box-shadow: var(--shadow-sm);
 }
 
@@ -2850,6 +2920,11 @@ textarea {
   outline: none;
 }
 
+.heat-lneg {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
 .heat-l0 {
   background: var(--heat-0);
 }
@@ -3332,13 +3407,26 @@ textarea {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
   }
+  .prayer-selector.five-opt {
+    grid-template-columns: repeat(5, 1fr);
+  }
   .prayer-opt {
     text-align: center;
-    padding: 7px 4px;
-    font-size: 0.72rem;
+    padding: 7px 2px;
+    font-size: 0.69rem;
+  }
+  .boolean-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .bool-pill {
+    justify-content: center;
+    padding: 7px 8px;
   }
   .counter-controls {
     justify-content: flex-end;
+    flex-wrap: wrap;
   }
   .form-grid {
     grid-template-columns: 1fr;

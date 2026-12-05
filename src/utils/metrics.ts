@@ -8,6 +8,8 @@ import {
 } from '../types';
 import { addDays, getLastNDates, getTodayKey, isItemScheduledForDate } from './dates';
 
+export const PRAYER_MISSED_PENALTY = -100;
+
 export const PRAYER_QUALITY_META: Record<
   PrayerQuality,
   { label: string; shortLabel: string; factor: number; color: string }
@@ -16,10 +18,34 @@ export const PRAYER_QUALITY_META: Record<
   ontime: { label: 'Tepat Waktu', shortLabel: 'Tepat', factor: 0.85, color: '#1E8A68' },
   late: { label: 'Munfarid / Telat', shortLabel: 'Telat', factor: 0.5, color: '#C59B38' },
   none: { label: 'Belum', shortLabel: 'Belum', factor: 0, color: '#94A3B8' },
+  missed: { label: 'Tidak Sholat', shortLabel: 'Tidak', factor: 0, color: '#CC3B3B' },
 };
 
-export function getEntryRatio(item: AmalanItem, value: EntryValue | undefined): number {
+export function isEntryMissed(value: EntryValue | undefined): boolean {
+  return value === 'missed';
+}
+
+/**
+ * Computes exact signed points for a single amalan entry:
+ * - Sholat wajib marked 'missed' => -100 points
+ * - Sunnah / boolean / counter marked 'missed' => -item.weight points
+ * - Otherwise positive earned points based on completion ratio
+ */
+export function getEntryPoints(item: AmalanItem, value: EntryValue | undefined): number {
   if (value === undefined || value === null) return 0;
+
+  if (value === 'missed') {
+    if (item.category === 'sholat_wajib' && item.type === 'prayer') {
+      return PRAYER_MISSED_PENALTY;
+    }
+    return item.isOptional ? 0 : -item.weight;
+  }
+
+  return item.weight * getEntryRatio(item, value);
+}
+
+export function getEntryRatio(item: AmalanItem, value: EntryValue | undefined): number {
+  if (value === undefined || value === null || value === 'missed') return 0;
   if (item.type === 'prayer') {
     const quality = (typeof value === 'string' ? value : 'none') as PrayerQuality;
     return PRAYER_QUALITY_META[quality]?.factor ?? 0;
@@ -41,13 +67,15 @@ export function getScheduledItems(items: AmalanItem[], dateKey: string): AmalanI
 
 export interface DaySummary {
   date: string;
-  score: number; // 0 - 100
+  score: number; // Can be negative when missed items (e.g. -100 for missed sholat wajib)
   earnedWeight: number;
   totalWeight: number;
   completedCount: number;
   totalCount: number;
-  prayerScore: number; // 0 - 100
+  missedCount: number;
+  prayerScore: number;
   prayerCompleted: number;
+  prayerMissed: number;
   prayerTotal: number;
   hasAnyActivity: boolean;
 }
@@ -66,8 +94,10 @@ export function computeDaySummary(
       totalWeight: 0,
       completedCount: 0,
       totalCount: 0,
+      missedCount: 0,
       prayerScore: 0,
       prayerCompleted: 0,
+      prayerMissed: 0,
       prayerTotal: 0,
       hasAnyActivity: false,
     };
@@ -77,32 +107,38 @@ export function computeDaySummary(
   let earnedWeight = 0;
   let completedCount = 0;
   let trackedCount = 0;
+  let missedCount = 0;
   let prayerTotalWeight = 0;
   let prayerEarnedWeight = 0;
   let prayerCompleted = 0;
+  let prayerMissed = 0;
   let prayerTotal = 0;
   let hasAnyActivity = false;
 
   for (const item of scheduled) {
     const val = record?.entries?.[item.id];
+    const missed = isEntryMissed(val);
     const ratio = getEntryRatio(item, val);
-    if (ratio > 0) hasAnyActivity = true;
+    const pts = getEntryPoints(item, val);
+
+    if (ratio > 0 || missed) hasAnyActivity = true;
 
     if (item.isOptional) {
-      // Optional deeds never penalize the score denominator
       continue;
     }
 
     trackedCount += 1;
     totalWeight += item.weight;
-    earnedWeight += item.weight * ratio;
+    earnedWeight += pts;
     if (ratio >= 0.85) completedCount += 1;
+    if (missed) missedCount += 1;
 
     if (item.category === 'sholat_wajib') {
       prayerTotal += 1;
       prayerTotalWeight += item.weight;
-      prayerEarnedWeight += item.weight * ratio;
+      prayerEarnedWeight += pts;
       if (ratio > 0) prayerCompleted += 1;
+      if (missed) prayerMissed += 1;
     }
   }
 
@@ -113,12 +149,14 @@ export function computeDaySummary(
   return {
     date: dateKey,
     score,
-    earnedWeight,
+    earnedWeight: Math.round(earnedWeight * 10) / 10,
     totalWeight,
     completedCount,
     totalCount: trackedCount,
+    missedCount,
     prayerScore,
     prayerCompleted,
+    prayerMissed,
     prayerTotal,
     hasAnyActivity,
   };
@@ -135,7 +173,6 @@ export function computeStreaks(data: AppData, todayKey: string = getTodayKey()):
   const threshold = data.streakThreshold || 60;
   const recordDates = Object.keys(data.records).sort();
 
-  // Compute current streak ending today (or yesterday if today isn't completed yet)
   let currentStreak = 0;
   let cursor = todayKey;
   const todaySummary = computeDaySummary(data.items, data.records[todayKey], todayKey);
@@ -155,7 +192,6 @@ export function computeStreaks(data: AppData, todayKey: string = getTodayKey()):
     }
   }
 
-  // Compute best streak & total active days across all recorded dates
   let bestStreak = currentStreak;
   let running = 0;
   let prevQualifiedDate: string | null = null;
@@ -224,7 +260,7 @@ export function computeCategoryStats(
       let dayEarned = 0;
       for (const item of scheduled) {
         dayTotal += item.weight;
-        dayEarned += item.weight * getEntryRatio(item, rec?.entries?.[item.id]);
+        dayEarned += getEntryPoints(item, rec?.entries?.[item.id]);
       }
       if (dayTotal > 0) {
         earned += dayEarned;
@@ -247,6 +283,7 @@ export interface PrayerBreakdown {
   jamaah: number;
   ontime: number;
   late: number;
+  missed: number;
   none: number;
   scorePercent: number;
 }
@@ -265,8 +302,9 @@ export function computePrayerBreakdown(
     let jamaah = 0;
     let ontime = 0;
     let late = 0;
+    let missed = 0;
     let none = 0;
-    let totalScore = 0;
+    let totalEarned = 0;
 
     for (const dateKey of dates) {
       const val = data.records[dateKey]?.entries?.[prayer.id];
@@ -274,24 +312,30 @@ export function computePrayerBreakdown(
       if (quality === 'jamaah') jamaah += 1;
       else if (quality === 'ontime') ontime += 1;
       else if (quality === 'late') late += 1;
+      else if (quality === 'missed') missed += 1;
       else none += 1;
-      totalScore += PRAYER_QUALITY_META[quality]?.factor ?? 0;
+      totalEarned += getEntryPoints(prayer, quality);
     }
 
+    const totalPossible = dates.length * prayer.weight;
     return {
       id: prayer.id,
       name: prayer.name.replace(/^Sholat\s+/i, ''),
       jamaah,
       ontime,
       late,
+      missed,
       none,
-      scorePercent: dates.length > 0 ? Math.round((totalScore / dates.length) * 100) : 0,
+      scorePercent: totalPossible > 0 ? Math.round((totalEarned / totalPossible) * 100) : 0,
     };
   });
 }
 
-export function getScoreLevel(score: number): 0 | 1 | 2 | 3 | 4 {
-  if (score <= 0) return 0;
+export type ScoreLevel = 'neg' | 0 | 1 | 2 | 3 | 4;
+
+export function getScoreLevel(score: number): ScoreLevel {
+  if (score < 0) return 'neg';
+  if (score === 0) return 0;
   if (score < 40) return 1;
   if (score < 70) return 2;
   if (score < 90) return 3;

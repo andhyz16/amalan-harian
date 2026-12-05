@@ -1,4 +1,4 @@
-export type PrayerQuality = 'none' | 'late' | 'ontime' | 'jamaah';
+export type PrayerQuality = 'none' | 'late' | 'ontime' | 'jamaah' | 'missed';
 
 export type CategoryId =
   | 'sholat_wajib'
@@ -28,7 +28,7 @@ export interface AmalanItem {
   isOptional?: boolean;
 }
 
-export type EntryValue = PrayerQuality | boolean | number;
+export type EntryValue = PrayerQuality | boolean | number | 'missed';
 
 export interface DayRecord {
   date: string; // YYYY-MM-DD
